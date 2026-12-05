@@ -6,6 +6,15 @@ Steps
 -----
 1. BACI 2024 trade flows: exporter i, importer j, product k,
    value v (thousand USD), quantity q (tonnes).
+1b. Quantity outliers (config.yaml -> quantity_cleaning). A few big flows report
+   far too many tonnes for their value. Each flow with q >= min_tonnes is
+   compared with a reference price: the tonne-weighted MEDIAN unit value
+   (USD per tonne) of all OTHER flows of the same HS6 product. If its own unit
+   value is below low_ratio x reference, its tonnes are recomputed:
+       q = value / reference.
+   Example: UAE -> Thailand crude oil 2024 reports 151.7 Mt for 14.75 bn USD,
+   i.e. 97 USD/t; the other crude flows' median is 580 USD/t; 97 < 0.2 x 580,
+   so q becomes 14.75 bn / 580 = 25.4 Mt.
 2. Missing tonnes. Some flows have a value but no quantity. We estimate
        q = value / (typical value per tonne of the same HS2 chapter),
    where "typical" = the MEDIAN value per tonne of all flows of that chapter
@@ -19,7 +28,10 @@ Steps
        270112 coal       -> "2701" -> dry_bulk   (4 digits beat 2)
        847130 laptops    -> no list -> general
    Products that are not cargo (config.yaml -> not_seaborne, electricity) are dropped.
-4. Add up all products: one row per (exporter a, importer b, class g).
+3b. Energy flag for reporting (config.yaml -> energy_reporting): all HS 27
+   (oil, gas, coal, petroleum coke), whatever the physical class. Coal is
+   carried like dry bulk but counts as energy in the reports.
+4. Add up all products: one row per (exporter a, importer b, class g, energy e).
 5. Land rules (config.yaml -> land_pairs). Drop a country pair if
      - the two countries share a land border (CEPII Gravity contig = 1), or
      - both are in the EU, or
@@ -35,7 +47,10 @@ Steps
    regions whose weights add up to 1, so no tonne is lost or created.
 7. Drop pairs inside one region (r = s): no long sea voyage, no chokepoint.
 8. Write data/processed/demand.csv:
-       o, d, class, tonnes, value_usd, value_per_tonne_usd
+       o, d, class, energy, tonnes, value_usd, value_per_tonne_usd
+   and data/processed/demand_countries.csv (the same, before summing over
+   countries: which exporter and importer each region-pair tonne comes from;
+   used to share cost changes out to countries in Phase 4.6).
 
 Run from the project folder:   python src/demand.py
 """
@@ -43,6 +58,7 @@ Run from the project folder:   python src/demand.py
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import yaml
 
@@ -71,6 +87,61 @@ def read_baci(config: dict) -> tuple:
     trade = read_trade(zip_path, f"BACI_{baci['hs_version']}_Y{baci['year']}_{baci['release']}.csv")
     codes = read_country_codes(zip_path, f"country_codes_{baci['release']}.csv")
     return trade, codes
+
+
+# ---------------------------------------------------------------------------
+# Step 1b: quantity outliers
+# ---------------------------------------------------------------------------
+def weighted_median(values: np.ndarray, weights: np.ndarray) -> float:
+    """
+    The value in the middle of the WEIGHT: sort the values, add up their weights,
+    and return the first value where the running total reaches half of all weight.
+    Here: the price (USD/t) paid for the "middle tonne" of a product.
+    """
+    order = np.argsort(values)
+    running = np.cumsum(weights[order])
+    return float(values[order][np.searchsorted(running, running[-1] / 2)])
+
+
+def reference_prices(trade: pd.DataFrame, min_tonnes: float) -> pd.Series:
+    """
+    For every flow with reported q >= min_tonnes: the tonne-weighted median unit value
+    (USD/t) of all OTHER flows of its HS6 product with a reported q. Leaving the flow
+    itself out stops one huge wrong flow from setting its own reference.
+    """
+    known = trade[trade["q"].notna() & (trade["q"] > 0)]
+    big = known[known["q"] >= min_tonnes]
+    pool = known[known["k"].isin(big["k"].unique())]
+    reference = {}
+    for _, product in pool.groupby("k"):
+        unit_value = (product["v"] * 1000 / product["q"]).to_numpy()
+        tonnes = product["q"].to_numpy()
+        for position in np.flatnonzero(tonnes >= min_tonnes):
+            others = np.arange(len(product)) != position
+            if others.any():
+                reference[product.index[position]] = weighted_median(unit_value[others], tonnes[others])
+    return pd.Series(reference, dtype=float)
+
+
+def clean_quantity_outliers(trade: pd.DataFrame, rule: dict) -> tuple:
+    """
+    Recompute q = value / reference for big flows priced below low_ratio x reference.
+    Returns (trade with q fixed and a True/False column `cleaned`, table of the fixed flows).
+    Only too-LOW prices (too many tonnes) are fixed: a too-high price in a mixed HS6 code
+    is usually a real, valuable good (e.g. lithium concentrate in 253090).
+    """
+    reference = reference_prices(trade, rule["min_tonnes"])
+    checked = trade.loc[reference.index]
+    unit_value = checked["v"] * 1000 / checked["q"]
+    low = unit_value < rule["low_ratio"] * reference
+    fixed = pd.DataFrame({"i": checked["i"], "j": checked["j"], "k": checked["k"],
+                          "value_usd": checked["v"] * 1000, "q_reported": checked["q"],
+                          "usd_per_t": unit_value, "reference_usd_per_t": reference})[low]
+    fixed["q_cleaned"] = fixed["value_usd"] / fixed["reference_usd_per_t"]
+    cleaned = trade.assign(cleaned=False)
+    cleaned.loc[fixed.index, "q"] = fixed["q_cleaned"]
+    cleaned.loc[fixed.index, "cleaned"] = True
+    return cleaned, fixed
 
 
 # ---------------------------------------------------------------------------
@@ -115,6 +186,14 @@ def add_classes(trade: pd.DataFrame, classes: dict) -> pd.DataFrame:
     return trade.assign(**{"class": trade["k"].map(lookup)})
 
 
+def add_energy(trade: pd.DataFrame, prefixes: list) -> pd.DataFrame:
+    """Column `energy`: True for products whose code starts with an energy prefix (HS 27)."""
+    energy = pd.Series(False, index=trade.index)
+    for prefix in prefixes:
+        energy |= trade["k"].str.startswith(prefix)
+    return trade.assign(energy=energy)
+
+
 def is_not_seaborne(trade: pd.DataFrame, prefixes: list) -> pd.Series:
     """True for flows of products that are not cargo (e.g. electricity)."""
     hit = pd.Series(False, index=trade.index)
@@ -127,9 +206,9 @@ def is_not_seaborne(trade: pd.DataFrame, prefixes: list) -> pd.Series:
 # Step 4: country pairs
 # ---------------------------------------------------------------------------
 def country_pairs(trade: pd.DataFrame, codes: pd.DataFrame) -> pd.DataFrame:
-    """Sum all products: one row per (exporter, importer, class) with ISO3 codes."""
+    """Sum all products: one row per (exporter, importer, class, energy) with ISO3 codes."""
     trade = trade.assign(tonnes_imputed=trade["tonnes"].where(trade["imputed"], 0.0))
-    pairs = (trade.groupby(["i", "j", "class"])[["usd", "tonnes", "tonnes_imputed"]].sum()
+    pairs = (trade.groupby(["i", "j", "class", "energy"])[["usd", "tonnes", "tonnes_imputed"]].sum()
              .reset_index().rename(columns={"usd": "value_usd"}))
     iso3 = codes.set_index("country_code")["country_iso3"]
     pairs["iso3_o"], pairs["iso3_d"] = pairs["i"].map(iso3), pairs["j"].map(iso3)
@@ -213,9 +292,9 @@ def to_region_pairs(pairs: pd.DataFrame, mapping: pd.DataFrame) -> pd.DataFrame:
 
 
 def demand_table(shared: pd.DataFrame) -> pd.DataFrame:
-    """Sum over country pairs: one row per region pair and class (o, d, class), o != d."""
+    """Sum over country pairs: one row per (o, d, class, energy), o != d."""
     between = shared[shared["o"] != shared["d"]]
-    demand = between.groupby(["o", "d", "class"])[["tonnes", "value_usd"]].sum().reset_index()
+    demand = between.groupby(["o", "d", "class", "energy"])[["tonnes", "value_usd"]].sum().reset_index()
     demand["value_per_tonne_usd"] = demand["value_usd"] / demand["tonnes"]
     return demand
 
@@ -234,6 +313,25 @@ def pair_totals(demand: pd.DataFrame) -> pd.DataFrame:
 def pct(part: float, whole: float) -> str:
     """'12.34%'."""
     return f"{100 * part / whole:.2f}%"
+
+
+def print_cleaning(fixed: pd.DataFrame, codes: pd.DataFrame, pairs: pd.DataFrame, rule: dict) -> None:
+    """The flows whose quantity was recomputed, and whether the land rules drop them anyway."""
+    iso3 = codes.set_index("country_code")["country_iso3"]
+    table = fixed.assign(exporter=fixed["i"].map(iso3), importer=fixed["j"].map(iso3))
+    land = pairs.groupby(["iso3_o", "iso3_d"])["land"].any()
+    table["land_pair"] = [land.get((a, b), False) for a, b in zip(table["exporter"], table["importer"])]
+    print(f"\nQuantity outliers (q >= {rule['min_tonnes'] / 1e6:g} Mt, price < {rule['low_ratio']} x the "
+          f"tonne-weighted HS6 median of the other flows): {len(table)} flows, "
+          f"{table['q_reported'].sum() / 1e6:,.1f} Mt reported -> {table['q_cleaned'].sum() / 1e6:,.1f} Mt; "
+          f"in sea pairs (not removed by the land rules): "
+          f"{table.loc[~table['land_pair'], 'q_reported'].sum() / 1e6:,.1f} -> "
+          f"{table.loc[~table['land_pair'], 'q_cleaned'].sum() / 1e6:,.1f} Mt")
+    show = table.sort_values("q_reported", ascending=False)
+    for r in show.itertuples():
+        print(f"    {r.exporter}->{r.importer} HS {r.k}: {r.value_usd / 1e9:6.2f} bn USD, "
+              f"{r.q_reported / 1e6:7.2f} Mt ({r.usd_per_t:8.2f} USD/t; reference {r.reference_usd_per_t:8.2f}) "
+              f"-> {r.q_cleaned / 1e6:6.2f} Mt" + ("   [land pair, dropped anyway]" if r.land_pair else ""))
 
 
 def print_imputation(trade: pd.DataFrame, median: pd.Series) -> None:
@@ -311,6 +409,10 @@ def print_summary(trade: pd.DataFrame, dropped: pd.DataFrame, median: pd.Series,
     totals = pair_totals(demand)
     print(f"Region pairs with demand: {len(totals)} of 756; (pair, class) rows: {len(demand)}")
     print_classes(trade, demand)
+    energy = demand[demand["energy"]]
+    print(f"\nEnergy (HS 27 except electricity; reporting only): {energy['tonnes'].sum() / 1e9:.2f} billion t = "
+          f"{pct(energy['tonnes'].sum(), demand['tonnes'].sum())} of kept tonnes; by class (Mt): "
+          + str((energy.groupby("class")["tonnes"].sum() / 1e6).round(1).to_dict()))
 
     print("\nTop 10 region pairs by tonnes (all classes):")
     print(totals.nlargest(10, "Mt").round(1).to_string(index=False))
@@ -325,29 +427,51 @@ def print_summary(trade: pd.DataFrame, dropped: pd.DataFrame, median: pd.Series,
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
+def prepared_trade(config: dict) -> dict:
+    """Steps 1-2: BACI flows with outlier quantities fixed and missing tonnes filled."""
+    trade, codes = read_baci(config)
+    trade, fixed = clean_quantity_outliers(trade, config["quantity_cleaning"])
+    trade, median = impute_missing_tonnes(trade)
+    return {"trade": trade, "codes": codes, "fixed": fixed, "median": median}
+
+
+def build_demand(prepared: dict, config: dict) -> dict:
+    """
+    Steps 3-7 for one configuration (classes, energy, not-seaborne list, land rules).
+    Returns demand (o, d, class, energy), the country-level table behind it, and the
+    pieces the summary prints. The sensitivity runs call this with changed configs.
+    """
+    processed = PROJECT_ROOT / config["paths"]["processed_dir"]
+    trade = add_classes(prepared["trade"], config["commodity_classes"])
+    trade = add_energy(trade, config["energy_reporting"])
+    not_cargo = is_not_seaborne(trade, config.get("not_seaborne") or [])
+    dropped, trade = trade[not_cargo], trade[~not_cargo]
+    pairs = flag_land_pairs(country_pairs(trade, prepared["codes"]),
+                            pd.read_csv(processed / "contig_pairs.csv"), config["land_pairs"])
+    shared = to_region_pairs(pairs[~pairs["land"]],
+                             pd.read_csv(processed / "country_to_region.csv", keep_default_na=False))
+    if abs(shared["tonnes"].sum() - pairs.loc[~pairs["land"], "tonnes"].sum()) > 1e-6 * pairs["tonnes"].sum():
+        raise RuntimeError("Tonnes were lost or created when sharing countries out to regions")
+    countries = shared.loc[shared["o"] != shared["d"],
+                           ["o", "d", "class", "energy", "iso3_o", "iso3_d", "tonnes", "value_usd"]]
+    return {"demand": demand_table(shared), "countries": countries, "trade": trade,
+            "dropped": dropped, "pairs": pairs, "shared": shared}
+
+
 def main() -> None:
     sys.stdout.reconfigure(errors="replace")  # Windows consoles: never crash on a character
     config = load_yaml("config.yaml")
     processed = PROJECT_ROOT / config["paths"]["processed_dir"]
-
-    trade, codes = read_baci(config)
-    trade, median = impute_missing_tonnes(trade)
-    trade = add_classes(trade, config["commodity_classes"])
-    not_cargo = is_not_seaborne(trade, config.get("not_seaborne") or [])
-    dropped, trade = trade[not_cargo], trade[~not_cargo]
-
-    pairs = flag_land_pairs(country_pairs(trade, codes),
-                            pd.read_csv(processed / "contig_pairs.csv"), config["land_pairs"])
-    shared = to_region_pairs(pairs[~pairs["land"]],
-                             pd.read_csv(processed / "country_to_region.csv"))
-    demand = demand_table(shared)
-
-    if abs(shared["tonnes"].sum() - pairs.loc[~pairs["land"], "tonnes"].sum()) > 1e-6 * pairs["tonnes"].sum():
-        raise RuntimeError("Tonnes were lost or created when sharing countries out to regions")
+    prepared = prepared_trade(config)
+    built = build_demand(prepared, config)
+    demand, countries = built["demand"], built["countries"]
     demand.round({"tonnes": 1, "value_usd": 0, "value_per_tonne_usd": 2}).to_csv(
         processed / "demand.csv", index=False)
-    print_summary(trade, dropped, median, pairs, shared, demand)
-    print(f"\nWrote {len(demand)} rows to {processed / 'demand.csv'}")
+    countries.round({"tonnes": 1, "value_usd": 0}).to_csv(processed / "demand_countries.csv", index=False)
+    print_summary(built["trade"], built["dropped"], prepared["median"], built["pairs"], built["shared"], demand)
+    print_cleaning(prepared["fixed"], prepared["codes"], built["pairs"], config["quantity_cleaning"])
+    print(f"\nWrote {len(demand)} rows to {processed / 'demand.csv'} and {len(countries):,} rows to "
+          f"{processed / 'demand_countries.csv'}")
 
 
 if __name__ == "__main__":

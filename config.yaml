@@ -138,9 +138,26 @@ commodity_classes:
     - "7204"     # ferrous waste and scrap
     - "281820"   # aluminium oxide (alumina)
   # general: everything else
-# Products that are not cargo: dropped from sea demand. ASSUMPTION (to confirm): electricity (HS 2716)
-# travels by wire; BACI gives it no quantity, so the imputation would invent 46 Mt of "liquid bulk".
+# Products that are not cargo: dropped from sea demand. ASSUMPTION (accepted by the human after
+# Checkpoint 3, 2026-12-05): electricity (HS 2716) moves by cable; BACI gives it no quantity, so the
+# imputation would invent 46 Mt of "liquid bulk".
 not_seaborne: ["2716"]
+# Energy, for REPORTING only (ships and costs use the physical classes above). source: human decision
+# after Checkpoint 3 (2026-12-05): energy = all HS 27 except electricity (dropped above), including coal
+# and petroleum coke, whatever their physical class.
+energy_reporting: ["27"]
+
+# BACI quantity outliers (SPEC §3.1). source: human decision after Checkpoint 3 (2026-12-05), after
+# UAE -> Thailand crude oil 2024 was found reporting 151.7 Mt for 14.75 bn USD (97 USD/t).
+# Rule: a flow with reported q >= min_tonnes whose unit value is below low_ratio x the tonne-weighted
+# median unit value of the OTHER flows of the same HS6 product gets q = value / that median.
+quantity_cleaning:
+  min_tonnes: 1000000  # ASSUMPTION: only flows big enough to move region-pair demand are checked. Checking all
+                       # flows against a median over flows would cut 1.5 bn t of real cheap bulk (e.g. Guinea ->
+                       # China bauxite, 110 Mt at 69 USD/t, against a flow median of about 600 USD/t)
+  low_ratio: 0.2       # source: human decision (suggested band 0.2x-5x). The upper side (above 5x) is NOT applied
+                       # (ASSUMPTION): in mixed HS6 codes a high price is usually a real valuable good, e.g.
+                       # Australia -> China 253090 (lithium concentrate) at 805 USD/t would become 97 Mt
 
 # -----------------------------------------------------------------------------
 # Phase 2.1 / 2.2 — regions and country -> region mapping
@@ -239,47 +256,58 @@ costs:
   # Shipping cost per tonne per nautical mile, by commodity class (SPEC.md §3.6), in USD.
   #   rate per nm = freight rate on a benchmark route (USD/t) / route length (searoute, nm).
   #   Class value = midpoint of the benchmark range; when there are two routes, the mean of their midpoints.
-  # source: 2023 rate snapshots reported by Argus Media, S&P Global Platts and Drewry (below). These
-  #   are single days, not annual averages, and the figures were taken from search-engine summaries
-  #   of the articles (the pages refuse automated access, so they could not be checked). Treated like
-  #   ASSUMPTION values: varied over [low, high] in the 4.8 sensitivity analysis.
+  # ASSUMPTION (human decision after Checkpoint 3: keep as ASSUMPTION ranges, varied in 4.8). These are
+  #   single-day 2023 rates, not annual averages: no public annual average was found (the Baltic Exchange and
+  #   Clarksons series are subscription data). Each figure, its date and whether it was read on the page or
+  #   only in a search-engine summary: docs/parameters.md.
   shipping_cost_per_tonne_nm:
-    # Dry bulk. Capesize C5 Port Hedland -> Qingdao (3,531 nm): 7.25 USD/t (24 Aug 2023) to 9.60 USD/t
-    #   (19 Sep 2023), Argus "Pacific Capesize rates hit 2023 high"
-    #   (https://www.argusmedia.com/en/news-and-insights/latest-market-news/2490732-pacific-capesize-rates-hit-2023-high)
-    #   -> 0.00205-0.00272 per nm. Capesize C3 Tubarao -> Qingdao (11,137 nm): 19.5 USD/t (Platts Dry Freight
-    #   Wire bid, 1 Aug 2023) to 22 USD/t (Argus, 19 Sep 2023) -> 0.00175-0.00198 per nm.
-    #   Mean of the midpoints 0.00239 and 0.00186 = 0.0021; range [0.00175, 0.00272].
-    dry_bulk: 0.0021
+    # Dry bulk. Capesize C5 Port Hedland -> Qingdao (3,531 nm): 7.25 USD/t (late Aug 2023) to 9.60 USD/t
+    #   (19 Sep 2023), Argus "Pacific Capesize rates hit 2023 high" (search summary; page refuses automated access)
+    #   -> 0.00205-0.00272 per nm. Capesize C3 Tubarao -> Qingdao (11,137 nm): 22 USD/t (19 Sep 2023, same article)
+    #   -> 0.00198 per nm. (A 19.5 USD/t C3 bid was dropped: its date could not be confirmed.)
+    #   Mean of the C5 midpoint 0.00239 and C3 0.00198 = 0.0022.
+    dry_bulk: 0.0022
     # Liquid bulk. VLCC Ras Tanura -> Ningbo (TD3C route, 5,844 nm): 20.91 USD/t on 21 Jun 2023 "having surged
-    #   90% since the start of June" (S&P Global Platts, 22 Jun 2023) -> about 11.0 USD/t at the start of June
-    #   (= 20.91 / 1.9); 2.68 USD/bbl x 7.33 bbl/t = 19.6 USD/t (Argus Tanker Freight sample report, 25 Oct 2023;
-    #   7.33 barrels per tonne of crude: Energy Institute Statistical Review of World Energy, conversion factors).
+    #   90% since the start of June" (S&P Global Platts, 22 Jun 2023; search summary) -> about 11.0 USD/t at the
+    #   start of June (= 20.91 / 1.9). Read on the page: Argus Tanker Freight, 25 Oct 2023, Mideast Gulf-East
+    #   (Ras Tanura-Ningbo) 270kt WS 54.00 = 14.22 USD/t (inside the range).
     #   Range 11.0-20.9 USD/t -> 0.00188-0.00358 per nm; midpoint 0.0027.
     liquid_bulk: 0.0027
     # General / containerised. Drewry World Container Index Shanghai -> Rotterdam (10,514 nm, via Suez):
-    #   1,027 USD per 40ft (early Oct 2023) to 1,171 USD per 40ft (30 Nov 2023), both before the Red Sea crisis.
-    #   Tonnes per 40ft = 2 TEU x 9.83 t per loaded TEU (Eurostat, EU27 2023: 772.4 Mt of goods in large containers,
-    #   tables mar_mg_am_cwhc, / 78.59 M loaded TEU = 96.68 M total - 18.09 M empty, table mar_mg_am_cvh)
-    #   = 19.66 t -> 52.2-59.6 USD/t; minus the Suez toll (5.67 USD/t, added separately by the model)
-    #   = 46.6-53.9 USD/t -> 0.00443-0.00513 per nm; midpoint 0.0048.
-    general: 0.0048
-  # Canal tolls per tonne of cargo = official toll revenue / official cargo tonnage (one average per canal;
-  # real tolls differ by ship type).
+    #   1,027 USD per 40ft (5 Oct 2023) to 1,171 USD per 40ft (30 Nov 2023), both before the Red Sea crisis
+    #   (search summaries of AJOT pages). Tonnes per 40ft = 2 TEU x 9.83 t per loaded TEU (Eurostat, EU27 2023,
+    #   read from the API: 772.4 Mt of goods in large containers, table mar_mg_am_cwhc, / 78.59 M loaded TEU =
+    #   96.68 M total - 18.09 M empty, table mar_mg_am_cvh) = 19.66 t -> 52.2-59.6 USD/t; minus the Suez toll
+    #   (6.79 USD/t, added separately by the model) = 45.4-52.8 USD/t -> 0.00432-0.00502 per nm; midpoint 0.0047.
+    general: 0.0047
+  # Low and high ends of the ranges above, for the 4.8 sensitivity analysis (same sources).
+  shipping_cost_range_per_tonne_nm:
+    dry_bulk: [0.00198, 0.00272]
+    liquid_bulk: [0.00188, 0.00358]
+    general: [0.00432, 0.00502]
+  # Canal tolls per tonne of CARGO = official toll revenue / official cargo tonnage (one average per canal;
+  # real tolls differ by ship type). Both read on the source pages (docs/parameters.md). Note: the canal
+  # authorities also publish ship-size tonnages (Suez net tonnage 1.41 bn; Panama PC/UMS 511 M); those are
+  # NOT cargo and are not used.
   toll_per_tonne:
-    suez: 5.67    # source: Suez Canal Authority, calendar 2022: 8.0 billion USD of transit fees, 1.41 billion tons of cargo (reported by Hellenic Shipping News, "Egypt's Suez Canal nets $8bn in new annual record", Jan 2023) -> 8.0 / 1.41
-    panama: 6.45  # source: Panama Canal Authority, FY2023 (Oct 2022-Sep 2023): tolls 3,348.4 million USD, cargo 511.14 million long tons (https://pancanal.com/wp-content/uploads/2023/11/01-Panama-Canal-Traffic.pdf) -> 6.551 USD per long ton / 1.016047 t per long ton
-  # Official toll revenue, to compare with the model's toll revenue (report only, not used in the LP).
+    suez: 6.79    # source: 8.0 bn USD of transit fees in 2022 (Hellenic Shipping News / AFP, 27 Jan 2023) / 1,177,430 thousand t of cargo in 2022 (Suez Canal Authority, Navigation Report 2022, Table 4 "Cargo ton by Direction")
+    panama: 11.53 # source: Panama Canal Authority, FY2023 (Oct 2022-Sep 2023), Table 1 "Total Panama Canal Traffic": tolls 3,348 million USD, 285,779,790 long tons of cargo (https://pancanal.com/wp-content/uploads/2023/11/01-Panama-Canal-Traffic.pdf) x 1.016047 t per long ton = 290.37 Mt
+  # Official toll revenue and cargo tonnage: a SANITY CHECK of the model's toll revenue only (human
+  # decision after Checkpoint 3); not used in the LP and not a calibration target.
   official_toll_revenue_usd:
-    suez: 8.0e+9      # source: as above, calendar 2022 (FY2022/23: 9.4 billion USD, Suez Canal Authority via The Star, 22 Jun 2023)
+    suez: 8.0e+9      # source: as above, calendar 2022
     panama: 3.348e+9  # source: as above, FY2023 tolls
+  official_cargo_tonnes:
+    suez: 1.17743e+9  # source: as above, calendar 2022 cargo
+    panama: 2.9037e+8 # source: as above, FY2023, 285,779,790 long tons x 1.016047 t per long ton
   # Share of each class's tonnes that is carried on ships small enough for the Neopanamax locks
-  # (370.33 m long, 15.24 m draft: Panama Canal Authority, https://pancanal.com/en/?p=11957; about 120,000 dwt:
-  # Wikipedia "Panamax", New Panamax section).
-  # ASSUMPTION for all three: no public source gives these shares (UNCTAD Review of Maritime Transport 2024
-  # chapter II has fleet shares by ship type, not by size). Partial evidence: 93% of Australian iron ore
-  # is loaded on ships of 120,000 dwt and more (Banchero Costa via Hellenic Shipping News, Jan-Sep 2025).
-  # Varied in the 4.8 sensitivity analysis.
+  # (370.33 m long overall, 15.24 m draft: Panama Canal Authority, 14 Jun 2021, https://pancanal.com/en/?p=11957;
+  # up to 120,000 DWT: Wikipedia "Panamax", Neopanamax section; both read on the page).
+  # ASSUMPTION for all three (human decision after Checkpoint 3: keep as ASSUMPTION, vary in 4.8): no public
+  # source gives these shares (UNCTAD Review of Maritime Transport 2024 chapter II has fleet shares by ship
+  # type, not by size). Partial evidence, read on the page: Jan-Sep 2025, 77.3% of Australian iron ore was
+  # loaded on Capesize and Newcastlemax ships (120-220k dwt) and 16.0% on VLOCs (Banchero Costa via Hellenic
+  # Shipping News, 1 Nov 2025), i.e. 93.3% on ships too big for Panama.
   panama_eligible_share:
     liquid_bulk: 0.6   # ASSUMPTION: crude mostly on VLCC/Suezmax (too big); products, LPG and most LNG carriers fit
     dry_bulk: 0.5      # ASSUMPTION: iron ore and much coal on Capesize (too big); grain, fertilizer and minor bulks fit
@@ -302,8 +330,70 @@ capacity:
   window_start: "2019-01-01"   # source: SPEC.md §3.4 (pre-crisis window)
   window_end: "2023-10-31"     # source: SPEC.md §3.4 (last month before the Red Sea attacks)
   days_per_year: 365           # source: SPEC.md §3.4
+calibration:
+  # Panama friction f (USD per tonne) on every route through Panama: waiting, slot reservation and draft
+  # costs that are not in the model. source: human decision after Checkpoint 3 (2026-12-05): calibrate
+  # ONE parameter so that the modeled baseline Panama flow = observed PortWatch flow (pre-crisis mean).
+  # In-sample calibration on the baseline only; the 2024 and 2026 disruptions stay out-of-sample.
+  # No other chokepoint is calibrated. f counts as a real resource cost, not a toll (ASSUMPTION).
+  panama_friction:
+    search_usd_per_t: [0, 100]  # ASSUMPTION: bisection interval for f
+    tolerance_Mt: 0.5           # ASSUMPTION: stop when the Panama flow is this close to the target
+    max_steps: 40               # ASSUMPTION: at most this many bisection steps
 scale:
   chokepoints: [malacca, suez, panama]  # source: SPEC.md §3.4 (s makes the modeled baseline flow through these three = observed)
   # Observed annual tonnes = MEAN daily tonnes over the capacity window x days_per_year.
   # ASSUMPTION: SPEC §3.4 does not say which period is "observed"; we use the same pre-crisis window
   # as the capacities, because the baseline model has no crisis (2024 Suez traffic was halved by it).
+
+# -----------------------------------------------------------------------------
+# Phase 4 — validation and scenarios (SPEC.md §4)
+# -----------------------------------------------------------------------------
+scenarios:
+  # Observed level of a chokepoint in a window = mean daily PortWatch tonnes in the window x days_per_year
+  # (capacity.field, same as the baseline). Observed % change = window level / pre-crisis level - 1.
+  validation_red_sea:            # SPEC §4.1
+    window: ["2024-01-01", "2024-12-31"]  # source: SPEC §4.1 ("observed 2024 average")
+    capped_at_observed: [babalmandab, panama]  # source: SPEC §4.1 (Bab-el-Mandeb) + human decision after
+                                 # Checkpoint 3 (2026-12-05): Panama too (2023-24 drought)
+    compare: [suez, babalmandab, south_africa, panama]  # source: SPEC §4.1 (Suez, Bab-el-Mandeb, Cape) + Panama
+  validation_2026:               # SPEC §4.2
+    stages:
+      - name: Hormuz
+        window: ["2026-03-02", "2026-07-19"]  # source: SPEC §4.2 (after 2026-03-02); ends the day before stage 2
+        capped_at_observed: [ormuz]           # source: SPEC §4.2
+      - name: Hormuz + Bab-el-Mandeb
+        window: ["2026-07-20", "2026-11-29"]  # source: SPEC §4.2 (after 2026-07-20); ends at portwatch.data_as_of
+        capped_at_observed: [ormuz, babalmandab]  # source: SPEC §4.2
+    compare: [ormuz, babalmandab, suez, south_africa, malacca]  # ASSUMPTION: the chokepoints these closures move most
+  value_curve_steps: [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.0]  # source: SPEC §4.4 (100% to 0% in 10% steps of Cap)
+  combined:                      # source: SPEC §4.5 (each list is closed together: capacity 0)
+    Hormuz + Bab-el-Mandeb: [ormuz, babalmandab]
+    Suez + Panama: [suez, panama]
+    Malacca alone: [malacca]
+
+incidence:                       # SPEC §4.6
+  exporter_share: 0.5            # ASSUMPTION: SPEC §4.6 default (exporter / importer split of each pair's cost change 50/50)
+  central_asia: [KAZ, KGZ, TJK, TKM, UZB]  # source: SPEC §4.6 ("show Central Asia separately"); the five former Soviet republics
+  # Toll revenue is a transfer: when a closure changes Suez or Panama toll revenue, that change is a gain or loss
+  # of the canal's country (costs.toll_recipient). source: human decision at Checkpoint 2 (tolls are transfers).
+  toll_country: {suez: EGY, panama: PAN}  # source: costs.toll_recipient (Egypt, Panama) as ISO3 codes
+
+sensitivity:                     # SPEC §4.8
+  factor: 0.5                    # source: SPEC §4.8 (vary by +-50%)
+  # Capacity percentile 99 x (1 -+ 0.5) = 49.5 and 148.5; a percentile cannot exceed 100, so the high run uses
+  # the maximum (100). ASSUMPTION: SPEC does not say how to apply +-50% to a percentile.
+  percentile_cap: 100
+  # Europe-US reassignment run (human decision after Checkpoint 3): trade between these European regions and
+  # the USA's US_W share is moved to US_E and US_G in proportion to the USA's own weights (export weights for
+  # US exports, import weights for US imports).
+  europe_us:
+    country: USA                 # source: human decision ("Europe-US trade")
+    from_region: US_W            # source: human decision
+    to_regions: [US_E, US_G]     # source: human decision
+    europe: [EU_N, BALTIC, MED_W, MED_E, BLACK]  # ASSUMPTION: the same European regions as routing.cape_via_malacca.europe
+  # The dry-bulk refinements of commodity_classes (SPEC §3.6, ASSUMPTION). The "without refinements" run removes
+  # exactly these codes from dry_bulk (they then fall back to liquid_bulk for HS 27 or general otherwise).
+  # source: SPEC §4.8 (human decision after Checkpoint 3: refinement list with / without)
+  dry_bulk_refinements: ["271311", "271312", "1701", "2302", "2303", "2304", "2305", "2306", "4401", "7201",
+                         "7203", "7204", "281820"]

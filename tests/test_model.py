@@ -1,6 +1,8 @@
 """
 Tests of the LP (SPEC.md §3.5), run on the real project data in data/processed/.
 
+Tests 1-5 are SPEC §3.5; the others check SPEC §3.3 (tolls), §3.6 (ship size) and §3.7 (friction).
+
 Run from the project folder:   python -m pytest tests -v
 """
 
@@ -44,7 +46,7 @@ def test_closing_unused_chokepoint_changes_nothing(baseline):
     config, network, capacity = baseline
     routes = model.read_processed(config, "routes.csv", keep_default_na=False)
     pairs = network.pairs[network.pairs["o"].isin(ASIA_AND_GULF) & network.pairs["d"].isin(ASIA_AND_GULF)]
-    columns = ["o", "d", "class", "tonnes", "value_usd", "value_per_tonne_usd"]
+    columns = ["o", "d", "class", "energy", "tonnes", "value_usd", "value_per_tonne_usd"]
     subset = model.build_network(pairs[columns], routes, config)
     before = model.solve(subset, capacity)
     unused = [c for c in capacity.index if before.flows.get(c, 0.0) <= 1e-6]
@@ -118,3 +120,19 @@ def test_panama_ship_size_rule(baseline):
         assert np.allclose(solution.flows_by_class.sum(axis=1), solution.flows.reindex(
             solution.flows_by_class.index), rtol=RELATIVE_TOLERANCE)
     assert (solution.panama_size_price > 1e-9).any(), "expected some ship-size rows to bind"
+
+
+def test_panama_friction_calibration(baseline):
+    """
+    SPEC §3.7: a higher Panama friction f never raises the Panama flow, and the calibrated f
+    brings the baseline Panama flow close to the observed PortWatch flow (within 1%; the
+    LP's flow moves in steps, so it cannot always hit the target exactly).
+    """
+    config, network, capacity = baseline
+    observed = model.observed_annual(model.daily_tonnes_in_window(config), config)["panama"]
+    flow = model.solve(network, capacity).flows["panama"]
+    assert abs(flow - observed) <= 0.01 * observed
+    flows = [model.solve(model.with_friction(network, f), capacity).flows["panama"]
+             for f in (0.0, network.friction / 2, network.friction, 2 * network.friction, 4 * network.friction)]
+    for lower_f, higher_f in zip(flows, flows[1:]):
+        assert higher_f <= lower_f * (1 + RELATIVE_TOLERANCE)

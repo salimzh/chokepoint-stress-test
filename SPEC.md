@@ -164,6 +164,8 @@ Map searoute passage names → PortWatch chokepoint IDs in `config.yaml` (docume
   - Added by human decision after the demand summary: `land_pairs.sea_exceptions` keeps IND–CHN and CHN–PAK (both directions; Himalayan border, port-to-port bulk trade). Split countries use EXPORT weights for their exports and IMPORT weights for their imports (see 2.2).
 - Missing `q`: impute with median value-per-tonne of the same HS2 chapter; report the share imputed.
 - Report % of world tonnes and value kept in the model.
+- Added by human decision after Checkpoint 3 (2026-12-05), **quantity outliers** (`config.yaml → quantity_cleaning`): a BACI flow with reported q ≥ 1 Mt (`ASSUMPTION`) whose unit value is below 0.2 × the tonne-weighted median unit value of the other flows of the same HS6 product gets q = value / that median. Applied before the imputation. The human suggested the band 0.2×–5×; only the lower side is applied, and only to flows ≥ 1 Mt, because the literal two-sided rule on all flows cuts real cheap bulk (e.g. Guinea → China bauxite) and inflates valuable goods in mixed HS6 codes (documented in `config.yaml`). Report the flows changed and the effect on demand.
+- Added by human decision after Checkpoint 3 (2026-12-05), **energy for reporting**: energy = all HS 27 except electricity (2716), including coal and petroleum coke, whatever the physical class. `demand.csv` gets a column `energy` (True/False). Physical classes (§3.6) stay as they are for ships and costs.
 
 ### 3.2 Route cost per tonne
 ```
@@ -177,7 +179,10 @@ Defaults in `config.yaml` (all flagged `ASSUMPTION` until the human replaces the
 - `holding_rate_per_day: 0.00025` (≈ 9%/year cost of capital on cargo value)
 - `speed_knots: 14`
 - `lost_trade_factor: 0.5` (penalty per unserved tonne = factor × value per tonne)
-- Changed by human decision after Checkpoint 3 (2026-12-05): `shipping_cost_per_tonne_nm` is set per commodity class (§3.6) from public freight-rate data; `toll_per_tonne` = official toll revenue / official cargo tonnage of each canal (Suez 5.67, Panama 6.45 USD/t). Every value has its source in `config.yaml`; values without a source stay `ASSUMPTION` and enter the 4.8 sensitivity analysis. Modeled toll revenue is compared with the official Suez and Panama revenue.
+- Changed by human decision after Checkpoint 3 (2026-12-05): `shipping_cost_per_tonne_nm` is set per commodity class (§3.6) from public freight-rate data; `toll_per_tonne` = official toll revenue / official cargo tonnage of each canal (Suez 6.79, Panama 11.53 USD/t). Every value has its source in `config.yaml`; values without a source stay `ASSUMPTION` and enter the 4.8 sensitivity analysis. Modeled toll revenue is compared with the official Suez and Panama revenue.
+  - Corrected in Phase 4: the Checkpoint 3 values (5.67 and 6.45) divided by the canals' ship-size tonnages (Suez net tonnage, Panama PC/UMS) instead of cargo tonnes.
+  - Added by human decision after Checkpoint 3: the toll revenue comparison is a **sanity check only**. It is not a calibration target. Report next to it the gap between the canal authorities' cargo tonnage and PortWatch tonnage (the two data sources do not agree).
+  - Every parameter, the exact number found, its source, its date and whether it was read on the page or only in a search summary: `docs/parameters.md`.
 
 ### 3.3 LP (path-based multicommodity flow)
 Variables: `x[k,r] ≥ 0` tonnes of pair k on route r; `u[k] ≥ 0` unserved tonnes.
@@ -218,8 +223,14 @@ P[k] = lost_trade_factor * V_k / d_k
 Σ_{r: panama ∈ passages(r)} x[k,r] ≤ panama_eligible_share[g(k)] × d[k]
 ```
   Their shadow prices (USD per extra eligible tonne) are reported with the capacity shadow prices. The scale factor s (3.4) is computed with these rows in place; they are proportional to demand, so s stays exact.
-- Report results by class: tonnes through every chokepoint by class and costs by class (`outputs/tables/baseline_flows_by_class.csv`, `outputs/tables/baseline_costs_by_class.csv`). Energy = `liquid_bulk`; non-energy = `dry_bulk` + `general` (needed for the Hormuz scenarios).
+- Report results by class: tonnes through every chokepoint by class and costs by class (`outputs/tables/baseline_flows_by_class.csv`, `outputs/tables/baseline_costs_by_class.csv`). Energy = all HS 27 except electricity (§3.1, changed by human decision after Checkpoint 3); non-energy = everything else (needed for the Hormuz scenarios). Pairs become k = (o, d, g, energy).
 - Test: tonnes through Panama of every k ≤ panama_eligible_share × d[k].
+
+### 3.7 Panama friction (added by human decision after Checkpoint 3, 2026-12-05)
+- One extra cost f (USD per tonne) on every route through Panama: waiting, slot reservation and draft costs that are not in the model. f counts as a real resource cost, not a toll (`ASSUMPTION`).
+- f is chosen (bisection) so that the modeled **baseline** Panama flow ≈ the observed PortWatch flow (pre-crisis mean, 322 Mt/yr). s (§3.4) is recomputed for every trial value of f.
+- **This is in-sample calibration on the baseline.** The 2024 (§4.1) and 2026 (§4.2) disruptions are not used to choose any number; they stay out-of-sample validation. No other chokepoint is calibrated.
+- Report the value of f.
 
 ### ✅ Checkpoint 3 — print/plot:
 - Baseline total cost (USD), total unserved tonnes.
@@ -233,6 +244,7 @@ P[k] = lost_trade_factor * V_k / d_k
 
 ### 4.1 Validation A — Red Sea crisis
 Set Bab-el-Mandeb capacity to its **observed 2024 average** (PortWatch). Compare predicted % change in annual tonnes at Suez, Bab-el-Mandeb and Cape of Good Hope (`south_africa`) vs observed % change (2024 vs pre-crisis baseline). Output table + bar chart "model vs reality" → `outputs/figures/validation_redsea.png`.
+- Added by human decision after Checkpoint 3 (2026-12-05): Panama capacity is also set to its observed 2024 level (the 2023–24 Panama drought), and Panama is compared too.
 
 ### 4.2 Validation B — 2026 disruptions
 Hormuz capacity at observed level after 2026-03-02; then add Bab-el-Mandeb at observed level after 2026-07-20. Compare predicted vs observed changes; report unserved tonnes and value. → `outputs/figures/validation_2026.png`.
@@ -257,6 +269,7 @@ Vary shipping cost, holding rate, lost-trade factor and capacity percentile by �
 - Added by human decision after Checkpoint 3 (2026-12-05):
   - Every parameter without a source (`ASSUMPTION`) or taken from an unverified snapshot is varied too: shipping cost per class over the [low, high] range documented in `config.yaml`; `panama_eligible_share` per class (±50%, capped at 1); the dry-bulk refinement list (with / without); the electricity exclusion (with / without).
   - **Europe–US reassignment run:** reassign Europe ↔ US trade from US_W to US_E / US_G (in proportion to their weights) and report how the Panama results change (Panama tonnes, binding constraints and shadow prices, Panama closure value).
+- Implementation (Phase 4): every run re-fits s and the Panama friction f and redoes the 7 closures. The Europe–US run is reported twice, with f re-fitted and with f fixed at the base value. The capacity percentile run uses 99 × 0.5 = 49.5 and 99 × 1.5 capped at 100 (`ASSUMPTION`). Spearman ρ compares each run's closure values with the base run's.
 
 ### ✅ Checkpoint 4
 All figures/tables saved; `outputs/results_summary.md` with the key numbers and 5 bullet-point findings (numbers only — no speculation).
