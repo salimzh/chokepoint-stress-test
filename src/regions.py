@@ -15,14 +15,20 @@ How the split weights are measured (IMF PortWatch port volumes)
 ---------------------------------------------------------------
   1. Every port of a split country gets the candidate region whose port is
      CLOSEST BY SEA (searoute distance in nautical miles).
-  2. weight(country, region) = V(region) / V(all ports of the country),
-     where V = 2024 import + export tonnes of the ports.
-  Example: if US Gulf ports handle 45% of all US port tonnes, w(USA, US_G) = 0.45.
+  2. Exports and imports get their own weights (human decision after the
+     demand summary, Phase 3), because a coast can mainly load or mainly unload:
+        export weight(country, region) = E(region) / E(all ports of the country)
+        import weight(country, region) = I(region) / I(all ports of the country)
+     where E = 2024 export tonnes and I = 2024 import tonnes of the ports.
+  Example: if US Gulf ports load 70% of all US export tonnes but unload 30%
+  of US import tonnes, then US exports leave 70% from US_G and US imports
+  arrive 30% in US_G.
 
 Inputs:  regions.yaml, config.yaml, BACI country list,
          data/processed/ports.csv and port_volumes.csv (src/download_portwatch.py).
-Output:  data/processed/country_to_region.csv  (iso3, region, weight, landlocked, note)
-         data/processed/split_ports.csv        (each port of a split country, its region)
+Output:  data/processed/country_to_region.csv
+             (iso3, region, weight_export, weight_import, landlocked, note)
+         data/processed/split_ports.csv  (each port of a split country, its region)
 
 Run from the project folder:   python src/regions.py
 """
@@ -106,45 +112,42 @@ def assign_ports(ports: pd.DataFrame, splits: dict, points: dict, always: frozen
                         sea_nm_to_candidates=[r[2] for r in results])
 
 
-def split_weights(assigned: pd.DataFrame) -> dict:
+def split_weights(assigned: pd.DataFrame) -> pd.DataFrame:
     """
-    weight(country, region) = tonnes of the country's ports in that region
-                              / tonnes of all the country's ports.
-    Returns {iso3: {region: weight}}; regions with no port get no row.
+    One row per (split country, region) with
+        weight_export = export tonnes of the country's ports in that region
+                        / export tonnes of all the country's ports,
+        weight_import = the same with import tonnes.
+    Regions with no port get no row.
     """
-    tonnes = assigned.groupby(["iso3", "region"])["volume_t"].sum()
+    tonnes = assigned.groupby(["iso3", "region"])[["export_t", "import_t"]].sum()
     shares = tonnes / tonnes.groupby(level="iso3").transform("sum")
-    return {iso3: group.droplevel("iso3").to_dict() for iso3, group in shares.groupby(level="iso3")}
+    return (shares.rename(columns={"export_t": "weight_export", "import_t": "weight_import"})
+            .reset_index())
 
 
-def single_region_rows(countries: dict) -> list:
-    """One row with weight 1 for each country listed under a region."""
-    return [{"iso3": iso3, "region": region, "weight": 1.0}
-            for region, members in countries.items()
-            for iso3 in (members or [])]
-
-
-def split_rows(weights: dict) -> list:
-    """Several rows (one per region) for each country split over coasts."""
-    return [{"iso3": iso3, "region": region, "weight": weight}
-            for iso3, shares in weights.items()
-            for region, weight in shares.items()]
+def single_region_rows(countries: dict) -> pd.DataFrame:
+    """One row with export and import weight 1 for each country listed under a region."""
+    return pd.DataFrame([{"iso3": iso3, "region": region, "weight_export": 1.0, "weight_import": 1.0}
+                         for region, members in countries.items()
+                         for iso3 in (members or [])])
 
 
 def note_for(iso3: str, landlocked: dict, notes: dict, splits: dict) -> str:
     """Explanation shown in the CSV: gateway, special case or split."""
     parts = []
     if iso3 in splits:
-        parts.append("Split over several coasts; weight = share of the country's 2024 "
-                     "port tonnes (IMF PortWatch) in this region (see split_ports.csv).")
+        parts.append("Split over several coasts; weights = shares of the country's 2024 "
+                     "port export / import tonnes (IMF PortWatch) in this region "
+                     "(see split_ports.csv).")
     parts.append(landlocked.get(iso3, ""))
     parts.append(notes.get(iso3, ""))
     return " ".join(p for p in parts if p)
 
 
-def build_table(mapping: dict, splits: dict, weights: dict) -> pd.DataFrame:
+def build_table(mapping: dict, splits: dict, weights: pd.DataFrame) -> pd.DataFrame:
     """Combine single-region countries and split countries into one table."""
-    table = pd.DataFrame(single_region_rows(mapping["countries"]) + split_rows(weights))
+    table = pd.concat([single_region_rows(mapping["countries"]), weights], ignore_index=True)
     landlocked = mapping.get("landlocked") or {}
     notes = mapping.get("notes") or {}
     table["landlocked"] = table["iso3"].isin(landlocked.keys())
@@ -170,10 +173,11 @@ def check_table(table: pd.DataFrame, mapping: dict, splits: dict) -> None:
     unknown = sorted(set(table["region"]) - set(mapping["regions"]))
     if unknown:
         raise RuntimeError(f"Unknown region codes: {unknown}")
-    sums = table.groupby("iso3")["weight"].sum()
-    bad = sums[(sums - 1).abs() > WEIGHT_TOLERANCE]
-    if len(bad):
-        raise RuntimeError(f"Weights do not add up to 1: {bad.to_dict()}")
+    for column in ("weight_export", "weight_import"):
+        sums = table.groupby("iso3")[column].sum()
+        bad = sums[(sums - 1).abs() > WEIGHT_TOLERANCE]
+        if len(bad):
+            raise RuntimeError(f"{column} does not add up to 1: {bad.to_dict()}")
     explained = set(mapping.get("landlocked") or {}) | set(mapping.get("notes") or {})
     extra = sorted(explained - set(table["iso3"]))
     if extra:
@@ -183,15 +187,16 @@ def check_table(table: pd.DataFrame, mapping: dict, splits: dict) -> None:
 # ---------------------------------------------------------------------------
 # Checkpoint report
 # ---------------------------------------------------------------------------
-def print_split_summary(assigned: pd.DataFrame) -> None:
-    """Per split country and region: weight, number of ports, biggest port."""
+def print_split_summary(assigned: pd.DataFrame, weights: pd.DataFrame) -> None:
+    """Per split country and region: export and import weight, ports, biggest ports."""
     print("Split countries (weights from 2024 PortWatch port tonnes, ports assigned by sea distance):")
-    for (iso3, region), group in assigned.groupby(["iso3", "region"]):
-        share = group["volume_t"].sum() / assigned.loc[assigned["iso3"] == iso3, "volume_t"].sum()
+    for row in weights.itertuples():
+        group = assigned[(assigned["iso3"] == row.iso3) & (assigned["region"] == row.region)]
         top = group.nlargest(2, "volume_t")
-        print(f"  {iso3} {region:6s} weight {share:.3f}  ports {len(group):3d}  "
-              f"largest: " + ", ".join(f"{t.portname} ({t.volume_t / 1e6:,.0f} Mt)"
-                                       for t in top.itertuples()))
+        print(f"  {row.iso3} {row.region:6s} export {row.weight_export:.3f}  import "
+              f"{row.weight_import:.3f}  ports {len(group):3d}  largest: "
+              + ", ".join(f"{t.portname} ({t.export_t / 1e6:,.0f} Mt out, {t.import_t / 1e6:,.0f} Mt in)"
+                          for t in top.itertuples()))
 
 
 def print_summary(table: pd.DataFrame, baci_iso3: set, splits: dict) -> None:
@@ -225,12 +230,13 @@ def main() -> None:
     assigned = assign_ports(split_country_ports(config), splits, points, always)
     assigned.to_csv(processed / "split_ports.csv", index=False)
 
-    table = build_table(mapping, splits, split_weights(assigned))
+    weights = split_weights(assigned)
+    table = build_table(mapping, splits, weights)
     check_table(table, mapping, splits)
     baci_iso3 = baci_trading_countries(config)
     table.to_csv(processed / "country_to_region.csv", index=False)
     print_summary(table, baci_iso3, splits)
-    print_split_summary(assigned)
+    print_split_summary(assigned, weights)
     print(f"\nWrote {len(table)} rows to {processed / 'country_to_region.csv'}")
 
 

@@ -1,239 +1,239 @@
-iso3,region,weight,landlocked,note
-ABW,CARIB,1.0,False,
-AFG,IN_W,1.0,True,"Landlocked. Gateway: Karachi (Pakistan) -> IN_W. Iranian ports (Bandar Abbas, Chabahar) are also used."
-AGO,WAF,1.0,False,
-AIA,CARIB,1.0,False,
-ALB,MED_E,1.0,False,
-AND,MED_W,1.0,True,Landlocked. Gateway: Barcelona (Spain) -> MED_W.
-ARE,GULF,0.8205692226808119,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-ARE,OMAN,0.17943077731918813,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-ARG,SA_E,1.0,False,
-ARM,BLACK,1.0,True,Landlocked. Gateway: Poti/Batumi (Georgia) -> BLACK.
-ASM,OCE,1.0,False,
-ATF,ZA,1.0,False,
-ATG,CARIB,1.0,False,
-AUS,OCE,1.0,False,"One region (Sydney) although most bulk exports leave from NW Australia (Port Hedland, Dampier)."
-AUT,EU_N,1.0,True,Landlocked. Gateway: Hamburg/Rotterdam -> EU_N. Koper/Trieste are also used.
-AZE,MED_E,1.0,True,Caspian coast only (no ocean access). Gateway: Ceyhan (Turkiye) via the BTC oil pipeline -> MED_E.
-BDI,EAF,1.0,True,Landlocked. Gateway: Dar es Salaam (Tanzania) -> EAF.
-BEL,EU_N,1.0,False,
-BEN,WAF,1.0,False,
-BES,CARIB,1.0,False,
-BFA,WAF,1.0,True,Landlocked. Gateway: Abidjan/Lome -> WAF.
-BGD,IN_E,1.0,False,
-BGR,BLACK,1.0,False,
-BHR,GULF,1.0,False,
-BHS,CARIB,1.0,False,
-BIH,MED_E,1.0,False,
-BLM,CARIB,1.0,False,
-BLR,BALTIC,1.0,True,Landlocked. Gateway: Baltic ports (Russian since 2022; Klaipeda before) -> BALTIC.
-BLZ,CARIB,1.0,False,
-BMU,US_E,1.0,False,
-BOL,SA_W,1.0,True,Landlocked. Gateway: Arica (Chile) -> SA_W. The Parana-Paraguay waterway (-> SA_E) is also used.
-BRA,SA_E,1.0,False,
-BRB,CARIB,1.0,False,
-BRN,SEA,1.0,False,
-BTN,IN_E,1.0,True,Landlocked. Gateway: Kolkata (India) -> IN_E.
-BWA,ZA,1.0,True,Landlocked. Gateway: Durban (South Africa) -> ZA.
-CAF,WAF,1.0,True,Landlocked. Gateway: Douala (Cameroon) -> WAF.
-CAN,US_E,0.5749180339270532,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-CAN,US_W,0.4250819660729468,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-CCK,ID,1.0,False,
-CHE,EU_N,1.0,True,Landlocked. Gateway: Rotterdam/Antwerp via the Rhine -> EU_N.
-CHL,SA_W,1.0,False,
-CHN,CN_E,0.4060220867457223,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-CHN,CN_N,0.42137633619380616,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-CHN,CN_S,0.17260157706047152,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-CIV,WAF,1.0,False,
-CMR,WAF,1.0,False,
-COD,WAF,1.0,False,
-COG,WAF,1.0,False,
-COK,OCE,1.0,False,
-COL,CARIB,1.0,False,
-COM,EAF,1.0,False,
-CPV,WAF,1.0,False,
-CRI,CARIB,1.0,False,
-CUB,CARIB,1.0,False,
-CUW,CARIB,1.0,False,
-CXR,ID,1.0,False,
-CYM,CARIB,1.0,False,
-CYP,MED_E,1.0,False,
-CZE,EU_N,1.0,True,Landlocked. Gateway: Hamburg -> EU_N.
-DEU,EU_N,1.0,False,
-DJI,EAF,1.0,False,Djibouti is outside Bab-el-Mandeb (Gulf of Aden) -> EAF.
-DMA,CARIB,1.0,False,
-DNK,EU_N,1.0,False,
-DOM,CARIB,1.0,False,
-DZA,MED_W,1.0,False,
-ECU,SA_W,1.0,False,
-EGY,MED_E,1.0,False,"Mediterranean ports (Alexandria, Damietta, Port Said) -> MED_E. Red Sea ports (Sokhna) not separated."
-ERI,REDSEA,1.0,False,
-ESP,MED_W,1.0,False,"Mostly Mediterranean ports (Algeciras, Valencia, Barcelona) -> MED_W."
-EST,BALTIC,1.0,False,
-ETH,EAF,1.0,True,Landlocked. Gateway: Djibouti -> EAF.
-FIN,BALTIC,1.0,False,
-FJI,OCE,1.0,False,
-FLK,SA_E,1.0,False,
-FRA,EU_N,0.7382658303862355,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-FRA,MED_W,0.26173416961376444,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-FSM,OCE,1.0,False,
-GAB,WAF,1.0,False,
-GBR,EU_N,1.0,False,
-GEO,BLACK,1.0,False,
-GHA,WAF,1.0,False,
-GIB,MED_W,1.0,False,
-GIN,WAF,1.0,False,
-GMB,WAF,1.0,False,
-GNB,WAF,1.0,False,
-GNQ,WAF,1.0,False,
-GRC,MED_E,1.0,False,
-GRD,CARIB,1.0,False,
-GRL,EU_N,1.0,False,Trade mostly with Denmark -> EU_N.
-GTM,CARIB,1.0,False,"Caribbean ports (Santo Tomas, Barrios) -> CARIB. Pacific port Quetzal not separated."
-GUM,OCE,1.0,False,
-GUY,CARIB,1.0,False,
-HKG,CN_S,1.0,False,Separate BACI reporter (Hong Kong SAR).
-HND,CARIB,1.0,False,
-HRV,MED_E,1.0,False,
-HTI,CARIB,1.0,False,
-HUN,EU_N,1.0,True,Landlocked. Gateway: Hamburg -> EU_N. Koper and the Danube are also used.
-IDN,ID,1.0,False,
-IND,IN_E,0.4492673538377603,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-IND,IN_W,0.5507326461622397,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-IOT,IN_E,1.0,False,
-IRL,EU_N,1.0,False,
-IRN,GULF,1.0,False,
-IRQ,GULF,1.0,False,
-ISL,EU_N,1.0,False,
-ISR,MED_E,1.0,False,
-ITA,MED_W,1.0,False,Ports on both Mediterranean basins; MED_W chosen (passages are the same from MED_E).
-JAM,CARIB,1.0,False,
-JOR,REDSEA,1.0,False,"Aqaba, north of Bab-el-Mandeb without crossing Suez -> REDSEA."
-JPN,JP,1.0,False,
-KAZ,BLACK,1.0,True,"Caspian coast only. Gateway: Novorossiysk (Russia) via the CPC oil pipeline -> BLACK. Much trade is overland (China, Russia)."
-KEN,EAF,1.0,False,
-KGZ,BLACK,1.0,True,"Landlocked. Gateway unclear: trade is mostly overland (China, Russia, Kazakhstan); BLACK chosen."
-KHM,SEA,1.0,False,
-KIR,OCE,1.0,False,
-KNA,CARIB,1.0,False,
-KOR,KR,1.0,False,
-KWT,GULF,1.0,False,
-LAO,SEA,1.0,True,Landlocked. Gateway: Laem Chabang/Bangkok (Thailand) -> SEA.
-LBN,MED_E,1.0,False,
-LBR,WAF,1.0,False,
-LBY,MED_E,1.0,False,
-LCA,CARIB,1.0,False,
-LKA,IN_E,1.0,False,
-LSO,ZA,1.0,True,Landlocked. Gateway: Durban -> ZA.
-LTU,BALTIC,1.0,False,
-LUX,EU_N,1.0,True,Landlocked. Gateway: Antwerp/Rotterdam -> EU_N.
-LVA,BALTIC,1.0,False,
-MAC,CN_S,1.0,False,Separate BACI reporter (Macao SAR).
-MAR,MED_W,1.0,False,"Tanger Med (on the strait) and Atlantic ports (Casablanca, Jorf Lasfar) -> MED_W."
-MDA,BLACK,1.0,True,Landlocked (only a Danube river port). Gateway: Odesa/Constanta -> BLACK.
-MDG,EAF,1.0,False,
-MDV,IN_W,1.0,False,
-MEX,MX_W,0.5973468392715192,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-MEX,US_G,0.40265316072848073,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-MHL,OCE,1.0,False,
-MKD,MED_E,1.0,True,Landlocked. Gateway: Thessaloniki (Greece) -> MED_E.
-MLI,WAF,1.0,True,Landlocked. Gateway: Dakar/Abidjan -> WAF.
-MLT,MED_E,1.0,False,
-MMR,IN_E,1.0,False,
-MNE,MED_E,1.0,False,
-MNG,CN_N,1.0,True,Landlocked. Gateway: Tianjin (China) -> CN_N.
-MNP,OCE,1.0,False,
-MOZ,ZA,1.0,False,
-MRT,WAF,1.0,False,
-MSR,CARIB,1.0,False,
-MUS,ZA,1.0,False,
-MWI,ZA,1.0,True,Landlocked. Gateway: Beira/Nacala (Mozambique) and Durban -> ZA.
-MYS,SEA,1.0,False,
-NAM,WAF,1.0,False,Walvis Bay is on the Atlantic coast (outside the Cape) -> WAF.
-NCL,OCE,1.0,False,
-NER,WAF,1.0,True,Landlocked. Gateway: Cotonou (Benin)/Lome -> WAF.
-NFK,OCE,1.0,False,
-NGA,WAF,1.0,False,
-NIC,MX_W,1.0,False,Main port Corinto is on the Pacific -> MX_W.
-NIU,OCE,1.0,False,
-NLD,EU_N,1.0,False,
-NOR,EU_N,1.0,False,
-NPL,IN_E,1.0,True,Landlocked. Gateway: Kolkata (India) -> IN_E.
-NRU,OCE,1.0,False,
-NZL,OCE,1.0,False,
-OMN,OMAN,1.0,False,
-PAK,IN_W,1.0,False,
-PAN,CARIB,1.0,False,
-PCN,OCE,1.0,False,
-PER,SA_W,1.0,False,
-PHL,SEA,1.0,False,
-PLW,OCE,1.0,False,
-PNG,OCE,1.0,False,
-POL,BALTIC,1.0,False,
-PRK,CN_N,1.0,False,Main port Nampo (Yellow Sea) -> CN_N.
-PRT,EU_N,1.0,False,"Atlantic ports (Sines, Lisbon, Leixoes) are outside Gibraltar, like Rotterdam -> EU_N."
-PRY,SA_E,1.0,True,Landlocked. Gateway: Parana river to Buenos Aires/Montevideo -> SA_E.
-PSE,MED_E,1.0,True,"No operating seaport. Gateway: Israeli ports (Ashdod, Haifa) -> MED_E."
-PYF,OCE,1.0,False,
-QAT,GULF,1.0,False,
-ROU,BLACK,1.0,False,
-RUS,BALTIC,0.5519785609331413,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-RUS,BLACK,0.24704790364149884,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-RUS,KR,0.20097353542535976,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-RWA,EAF,1.0,True,Landlocked. Gateway: Mombasa/Dar es Salaam -> EAF.
-S19,CN_S,1.0,False,"BACI 'Other Asia, nes' = Taiwan. Main port Kaohsiung -> CN_S. Not in World Bank GDP."
-SAU,GULF,0.6061273868591196,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-SAU,REDSEA,0.3938726131408804,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-SDN,REDSEA,1.0,False,
-SEN,WAF,1.0,False,
-SGP,SEA,1.0,False,
-SHN,WAF,1.0,False,
-SLB,OCE,1.0,False,
-SLE,WAF,1.0,False,
-SLV,MX_W,1.0,False,Only Pacific ports -> MX_W.
-SMR,MED_W,1.0,True,Landlocked. Gateway: Italian ports -> MED_W.
-SOM,EAF,1.0,False,
-SPM,US_E,1.0,False,
-SRB,MED_E,1.0,True,Landlocked. Gateway: Thessaloniki/Bar -> MED_E. The Danube (-> BLACK) is also used.
-SSD,REDSEA,1.0,True,Landlocked. Gateway: Port Sudan (oil pipeline) -> REDSEA. General cargo uses Mombasa (EAF).
-STP,WAF,1.0,False,
-SUR,CARIB,1.0,False,
-SVK,EU_N,1.0,True,Landlocked. Gateway: Hamburg -> EU_N. Koper is also used.
-SVN,MED_E,1.0,False,
-SWE,BALTIC,1.0,False,
-SWZ,ZA,1.0,True,Landlocked. Gateway: Durban/Maputo -> ZA.
-SXM,CARIB,1.0,False,
-SYC,EAF,1.0,False,
-SYR,MED_E,1.0,False,
-TCA,CARIB,1.0,False,
-TCD,WAF,1.0,True,Landlocked. Gateway: Douala (Cameroon) -> WAF.
-TGO,WAF,1.0,False,
-THA,SEA,1.0,False,
-TJK,BLACK,1.0,True,Landlocked. Gateway unclear: trade is mostly overland; BLACK chosen.
-TKL,OCE,1.0,False,
-TKM,BLACK,1.0,True,Caspian coast only. Gateway unclear; BLACK chosen.
-TLS,ID,1.0,False,
-TON,OCE,1.0,False,
-TTO,CARIB,1.0,False,
-TUN,MED_W,1.0,False,
-TUR,MED_E,1.0,False,
-TUV,OCE,1.0,False,
-TZA,EAF,1.0,False,
-UGA,EAF,1.0,True,Landlocked. Gateway: Mombasa (Kenya) -> EAF.
-UKR,BLACK,1.0,False,
-URY,SA_E,1.0,False,
-USA,US_E,0.27220820153905456,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-USA,US_G,0.48074754356104327,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-USA,US_W,0.24704425489990217,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
-UZB,BLACK,1.0,True,Doubly landlocked. Gateway unclear (overland to Russia/China; Bandar Abbas); BLACK chosen.
-VCT,CARIB,1.0,False,
-VEN,CARIB,1.0,False,
-VGB,CARIB,1.0,False,
-VNM,SEA,1.0,False,
-VUT,OCE,1.0,False,
-WLF,OCE,1.0,False,
-WSM,OCE,1.0,False,
-YEM,REDSEA,1.0,False,Hodeidah is inside the Red Sea -> REDSEA. Aden is outside Bab-el-Mandeb.
-ZAF,ZA,1.0,False,
-ZMB,ZA,1.0,True,Landlocked. Gateway: Durban/Dar es Salaam -> ZA.
-ZWE,ZA,1.0,True,Landlocked. Gateway: Beira (Mozambique)/Durban -> ZA.
+iso3,region,weight_export,weight_import,landlocked,note
+ABW,CARIB,1.0,1.0,False,
+AFG,IN_W,1.0,1.0,True,"Landlocked. Gateway: Karachi (Pakistan) -> IN_W. Iranian ports (Bandar Abbas, Chabahar) are also used."
+AGO,WAF,1.0,1.0,False,
+AIA,CARIB,1.0,1.0,False,
+ALB,MED_E,1.0,1.0,False,
+AND,MED_W,1.0,1.0,True,Landlocked. Gateway: Barcelona (Spain) -> MED_W.
+ARE,GULF,0.8233449447849503,0.8170575372930053,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+ARE,OMAN,0.1766550552150497,0.1829424627069946,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+ARG,SA_E,1.0,1.0,False,
+ARM,BLACK,1.0,1.0,True,Landlocked. Gateway: Poti/Batumi (Georgia) -> BLACK.
+ASM,OCE,1.0,1.0,False,
+ATF,ZA,1.0,1.0,False,
+ATG,CARIB,1.0,1.0,False,
+AUS,OCE,1.0,1.0,False,"One region (Sydney) although most bulk exports leave from NW Australia (Port Hedland, Dampier)."
+AUT,EU_N,1.0,1.0,True,Landlocked. Gateway: Hamburg/Rotterdam -> EU_N. Koper/Trieste are also used.
+AZE,MED_E,1.0,1.0,True,Caspian coast only (no ocean access). Gateway: Ceyhan (Turkiye) via the BTC oil pipeline -> MED_E.
+BDI,EAF,1.0,1.0,True,Landlocked. Gateway: Dar es Salaam (Tanzania) -> EAF.
+BEL,EU_N,1.0,1.0,False,
+BEN,WAF,1.0,1.0,False,
+BES,CARIB,1.0,1.0,False,
+BFA,WAF,1.0,1.0,True,Landlocked. Gateway: Abidjan/Lome -> WAF.
+BGD,IN_E,1.0,1.0,False,
+BGR,BLACK,1.0,1.0,False,
+BHR,GULF,1.0,1.0,False,
+BHS,CARIB,1.0,1.0,False,
+BIH,MED_E,1.0,1.0,False,
+BLM,CARIB,1.0,1.0,False,
+BLR,BALTIC,1.0,1.0,True,Landlocked. Gateway: Baltic ports (Russian since 2022; Klaipeda before) -> BALTIC.
+BLZ,CARIB,1.0,1.0,False,
+BMU,US_E,1.0,1.0,False,
+BOL,SA_W,1.0,1.0,True,Landlocked. Gateway: Arica (Chile) -> SA_W. The Parana-Paraguay waterway (-> SA_E) is also used.
+BRA,SA_E,1.0,1.0,False,
+BRB,CARIB,1.0,1.0,False,
+BRN,SEA,1.0,1.0,False,
+BTN,IN_E,1.0,1.0,True,Landlocked. Gateway: Kolkata (India) -> IN_E.
+BWA,ZA,1.0,1.0,True,Landlocked. Gateway: Durban (South Africa) -> ZA.
+CAF,WAF,1.0,1.0,True,Landlocked. Gateway: Douala (Cameroon) -> WAF.
+CAN,US_E,0.5201528566231473,0.6863756842976984,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+CAN,US_W,0.47984714337685275,0.3136243157023016,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+CCK,ID,1.0,1.0,False,
+CHE,EU_N,1.0,1.0,True,Landlocked. Gateway: Rotterdam/Antwerp via the Rhine -> EU_N.
+CHL,SA_W,1.0,1.0,False,
+CHN,CN_E,0.39486124413678897,0.41265485734343976,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+CHN,CN_N,0.41800871216423857,0.4233776795000547,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+CHN,CN_S,0.18713004369897246,0.1639674631565055,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+CIV,WAF,1.0,1.0,False,
+CMR,WAF,1.0,1.0,False,
+COD,WAF,1.0,1.0,False,
+COG,WAF,1.0,1.0,False,
+COK,OCE,1.0,1.0,False,
+COL,CARIB,1.0,1.0,False,
+COM,EAF,1.0,1.0,False,
+CPV,WAF,1.0,1.0,False,
+CRI,CARIB,1.0,1.0,False,
+CUB,CARIB,1.0,1.0,False,
+CUW,CARIB,1.0,1.0,False,
+CXR,ID,1.0,1.0,False,
+CYM,CARIB,1.0,1.0,False,
+CYP,MED_E,1.0,1.0,False,
+CZE,EU_N,1.0,1.0,True,Landlocked. Gateway: Hamburg -> EU_N.
+DEU,EU_N,1.0,1.0,False,
+DJI,EAF,1.0,1.0,False,Djibouti is outside Bab-el-Mandeb (Gulf of Aden) -> EAF.
+DMA,CARIB,1.0,1.0,False,
+DNK,EU_N,1.0,1.0,False,
+DOM,CARIB,1.0,1.0,False,
+DZA,MED_W,1.0,1.0,False,
+ECU,SA_W,1.0,1.0,False,
+EGY,MED_E,1.0,1.0,False,"Mediterranean ports (Alexandria, Damietta, Port Said) -> MED_E. Red Sea ports (Sokhna) not separated."
+ERI,REDSEA,1.0,1.0,False,
+ESP,MED_W,1.0,1.0,False,"Mostly Mediterranean ports (Algeciras, Valencia, Barcelona) -> MED_W."
+EST,BALTIC,1.0,1.0,False,
+ETH,EAF,1.0,1.0,True,Landlocked. Gateway: Djibouti -> EAF.
+FIN,BALTIC,1.0,1.0,False,
+FJI,OCE,1.0,1.0,False,
+FLK,SA_E,1.0,1.0,False,
+FRA,EU_N,0.8125982913752859,0.7059942734389947,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+FRA,MED_W,0.1874017086247141,0.2940057265610054,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+FSM,OCE,1.0,1.0,False,
+GAB,WAF,1.0,1.0,False,
+GBR,EU_N,1.0,1.0,False,
+GEO,BLACK,1.0,1.0,False,
+GHA,WAF,1.0,1.0,False,
+GIB,MED_W,1.0,1.0,False,
+GIN,WAF,1.0,1.0,False,
+GMB,WAF,1.0,1.0,False,
+GNB,WAF,1.0,1.0,False,
+GNQ,WAF,1.0,1.0,False,
+GRC,MED_E,1.0,1.0,False,
+GRD,CARIB,1.0,1.0,False,
+GRL,EU_N,1.0,1.0,False,Trade mostly with Denmark -> EU_N.
+GTM,CARIB,1.0,1.0,False,"Caribbean ports (Santo Tomas, Barrios) -> CARIB. Pacific port Quetzal not separated."
+GUM,OCE,1.0,1.0,False,
+GUY,CARIB,1.0,1.0,False,
+HKG,CN_S,1.0,1.0,False,Separate BACI reporter (Hong Kong SAR).
+HND,CARIB,1.0,1.0,False,
+HRV,MED_E,1.0,1.0,False,
+HTI,CARIB,1.0,1.0,False,
+HUN,EU_N,1.0,1.0,True,Landlocked. Gateway: Hamburg -> EU_N. Koper and the Danube are also used.
+IDN,ID,1.0,1.0,False,
+IND,IN_E,0.4261297011340389,0.4586328010715586,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+IND,IN_W,0.5738702988659611,0.5413671989284413,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+IOT,IN_E,1.0,1.0,False,
+IRL,EU_N,1.0,1.0,False,
+IRN,GULF,1.0,1.0,False,
+IRQ,GULF,1.0,1.0,False,
+ISL,EU_N,1.0,1.0,False,
+ISR,MED_E,1.0,1.0,False,
+ITA,MED_W,1.0,1.0,False,Ports on both Mediterranean basins; MED_W chosen (passages are the same from MED_E).
+JAM,CARIB,1.0,1.0,False,
+JOR,REDSEA,1.0,1.0,False,"Aqaba, north of Bab-el-Mandeb without crossing Suez -> REDSEA."
+JPN,JP,1.0,1.0,False,
+KAZ,BLACK,1.0,1.0,True,"Caspian coast only. Gateway: Novorossiysk (Russia) via the CPC oil pipeline -> BLACK. Much trade is overland (China, Russia)."
+KEN,EAF,1.0,1.0,False,
+KGZ,BLACK,1.0,1.0,True,"Landlocked. Gateway unclear: trade is mostly overland (China, Russia, Kazakhstan); BLACK chosen."
+KHM,SEA,1.0,1.0,False,
+KIR,OCE,1.0,1.0,False,
+KNA,CARIB,1.0,1.0,False,
+KOR,KR,1.0,1.0,False,
+KWT,GULF,1.0,1.0,False,
+LAO,SEA,1.0,1.0,True,Landlocked. Gateway: Laem Chabang/Bangkok (Thailand) -> SEA.
+LBN,MED_E,1.0,1.0,False,
+LBR,WAF,1.0,1.0,False,
+LBY,MED_E,1.0,1.0,False,
+LCA,CARIB,1.0,1.0,False,
+LKA,IN_E,1.0,1.0,False,
+LSO,ZA,1.0,1.0,True,Landlocked. Gateway: Durban -> ZA.
+LTU,BALTIC,1.0,1.0,False,
+LUX,EU_N,1.0,1.0,True,Landlocked. Gateway: Antwerp/Rotterdam -> EU_N.
+LVA,BALTIC,1.0,1.0,False,
+MAC,CN_S,1.0,1.0,False,Separate BACI reporter (Macao SAR).
+MAR,MED_W,1.0,1.0,False,"Tanger Med (on the strait) and Atlantic ports (Casablanca, Jorf Lasfar) -> MED_W."
+MDA,BLACK,1.0,1.0,True,Landlocked (only a Danube river port). Gateway: Odesa/Constanta -> BLACK.
+MDG,EAF,1.0,1.0,False,
+MDV,IN_W,1.0,1.0,False,
+MEX,MX_W,0.6597470165917558,0.5561874036718227,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+MEX,US_G,0.3402529834082441,0.44381259632817727,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+MHL,OCE,1.0,1.0,False,
+MKD,MED_E,1.0,1.0,True,Landlocked. Gateway: Thessaloniki (Greece) -> MED_E.
+MLI,WAF,1.0,1.0,True,Landlocked. Gateway: Dakar/Abidjan -> WAF.
+MLT,MED_E,1.0,1.0,False,
+MMR,IN_E,1.0,1.0,False,
+MNE,MED_E,1.0,1.0,False,
+MNG,CN_N,1.0,1.0,True,Landlocked. Gateway: Tianjin (China) -> CN_N.
+MNP,OCE,1.0,1.0,False,
+MOZ,ZA,1.0,1.0,False,
+MRT,WAF,1.0,1.0,False,
+MSR,CARIB,1.0,1.0,False,
+MUS,ZA,1.0,1.0,False,
+MWI,ZA,1.0,1.0,True,Landlocked. Gateway: Beira/Nacala (Mozambique) and Durban -> ZA.
+MYS,SEA,1.0,1.0,False,
+NAM,WAF,1.0,1.0,False,Walvis Bay is on the Atlantic coast (outside the Cape) -> WAF.
+NCL,OCE,1.0,1.0,False,
+NER,WAF,1.0,1.0,True,Landlocked. Gateway: Cotonou (Benin)/Lome -> WAF.
+NFK,OCE,1.0,1.0,False,
+NGA,WAF,1.0,1.0,False,
+NIC,MX_W,1.0,1.0,False,Main port Corinto is on the Pacific -> MX_W.
+NIU,OCE,1.0,1.0,False,
+NLD,EU_N,1.0,1.0,False,
+NOR,EU_N,1.0,1.0,False,
+NPL,IN_E,1.0,1.0,True,Landlocked. Gateway: Kolkata (India) -> IN_E.
+NRU,OCE,1.0,1.0,False,
+NZL,OCE,1.0,1.0,False,
+OMN,OMAN,1.0,1.0,False,
+PAK,IN_W,1.0,1.0,False,
+PAN,CARIB,1.0,1.0,False,
+PCN,OCE,1.0,1.0,False,
+PER,SA_W,1.0,1.0,False,
+PHL,SEA,1.0,1.0,False,
+PLW,OCE,1.0,1.0,False,
+PNG,OCE,1.0,1.0,False,
+POL,BALTIC,1.0,1.0,False,
+PRK,CN_N,1.0,1.0,False,Main port Nampo (Yellow Sea) -> CN_N.
+PRT,EU_N,1.0,1.0,False,"Atlantic ports (Sines, Lisbon, Leixoes) are outside Gibraltar, like Rotterdam -> EU_N."
+PRY,SA_E,1.0,1.0,True,Landlocked. Gateway: Parana river to Buenos Aires/Montevideo -> SA_E.
+PSE,MED_E,1.0,1.0,True,"No operating seaport. Gateway: Israeli ports (Ashdod, Haifa) -> MED_E."
+PYF,OCE,1.0,1.0,False,
+QAT,GULF,1.0,1.0,False,
+ROU,BLACK,1.0,1.0,False,
+RUS,BALTIC,0.5504333420332509,0.5682329709327233,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+RUS,BLACK,0.2600748542386531,0.11001528252519491,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+RUS,KR,0.189491803728096,0.3217517465420818,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+RWA,EAF,1.0,1.0,True,Landlocked. Gateway: Mombasa/Dar es Salaam -> EAF.
+S19,CN_S,1.0,1.0,False,"BACI 'Other Asia, nes' = Taiwan. Main port Kaohsiung -> CN_S. Not in World Bank GDP."
+SAU,GULF,0.7081237804948227,0.3441968316816787,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+SAU,REDSEA,0.2918762195051772,0.6558031683183213,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+SDN,REDSEA,1.0,1.0,False,
+SEN,WAF,1.0,1.0,False,
+SGP,SEA,1.0,1.0,False,
+SHN,WAF,1.0,1.0,False,
+SLB,OCE,1.0,1.0,False,
+SLE,WAF,1.0,1.0,False,
+SLV,MX_W,1.0,1.0,False,Only Pacific ports -> MX_W.
+SMR,MED_W,1.0,1.0,True,Landlocked. Gateway: Italian ports -> MED_W.
+SOM,EAF,1.0,1.0,False,
+SPM,US_E,1.0,1.0,False,
+SRB,MED_E,1.0,1.0,True,Landlocked. Gateway: Thessaloniki/Bar -> MED_E. The Danube (-> BLACK) is also used.
+SSD,REDSEA,1.0,1.0,True,Landlocked. Gateway: Port Sudan (oil pipeline) -> REDSEA. General cargo uses Mombasa (EAF).
+STP,WAF,1.0,1.0,False,
+SUR,CARIB,1.0,1.0,False,
+SVK,EU_N,1.0,1.0,True,Landlocked. Gateway: Hamburg -> EU_N. Koper is also used.
+SVN,MED_E,1.0,1.0,False,
+SWE,BALTIC,1.0,1.0,False,
+SWZ,ZA,1.0,1.0,True,Landlocked. Gateway: Durban/Maputo -> ZA.
+SXM,CARIB,1.0,1.0,False,
+SYC,EAF,1.0,1.0,False,
+SYR,MED_E,1.0,1.0,False,
+TCA,CARIB,1.0,1.0,False,
+TCD,WAF,1.0,1.0,True,Landlocked. Gateway: Douala (Cameroon) -> WAF.
+TGO,WAF,1.0,1.0,False,
+THA,SEA,1.0,1.0,False,
+TJK,BLACK,1.0,1.0,True,Landlocked. Gateway unclear: trade is mostly overland; BLACK chosen.
+TKL,OCE,1.0,1.0,False,
+TKM,BLACK,1.0,1.0,True,Caspian coast only. Gateway unclear; BLACK chosen.
+TLS,ID,1.0,1.0,False,
+TON,OCE,1.0,1.0,False,
+TTO,CARIB,1.0,1.0,False,
+TUN,MED_W,1.0,1.0,False,
+TUR,MED_E,1.0,1.0,False,
+TUV,OCE,1.0,1.0,False,
+TZA,EAF,1.0,1.0,False,
+UGA,EAF,1.0,1.0,True,Landlocked. Gateway: Mombasa (Kenya) -> EAF.
+UKR,BLACK,1.0,1.0,False,
+URY,SA_E,1.0,1.0,False,
+USA,US_E,0.1883184474232944,0.37821222460701126,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+USA,US_G,0.6467624534155105,0.2709692634917785,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+USA,US_W,0.16491909916119513,0.3508185119012102,False,Split over several coasts; weights = shares of the country's 2024 port export / import tonnes (IMF PortWatch) in this region (see split_ports.csv).
+UZB,BLACK,1.0,1.0,True,Doubly landlocked. Gateway unclear (overland to Russia/China; Bandar Abbas); BLACK chosen.
+VCT,CARIB,1.0,1.0,False,
+VEN,CARIB,1.0,1.0,False,
+VGB,CARIB,1.0,1.0,False,
+VNM,SEA,1.0,1.0,False,
+VUT,OCE,1.0,1.0,False,
+WLF,OCE,1.0,1.0,False,
+WSM,OCE,1.0,1.0,False,
+YEM,REDSEA,1.0,1.0,False,Hodeidah is inside the Red Sea -> REDSEA. Aden is outside Bab-el-Mandeb.
+ZAF,ZA,1.0,1.0,False,
+ZMB,ZA,1.0,1.0,True,Landlocked. Gateway: Durban/Dar es Salaam -> ZA.
+ZWE,ZA,1.0,1.0,True,Landlocked. Gateway: Beira (Mozambique)/Durban -> ZA.

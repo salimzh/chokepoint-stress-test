@@ -165,6 +165,19 @@ API: `https://www.imf.org/external/datamapper/api/v1/NGDPD/TWN`; raw: `data/raw/
 
 ---
 
+## 3b. CEPII Gravity — land borders (Phase 3.1)
+
+- Page: https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=8 ; release V202211 (latest on 2026-12-05)
+- Citation: Conte, M., Cotterlaz, P. and Mayer, T. (2022), "The CEPII Gravity database", CEPII Working Paper 2022-05.
+- Raw: `data/raw/gravity/Gravity_csv_V202211.zip` (207 MB; inside: `Gravity_V202211.csv`, 1.25 GB, years 1948–2021, one row per (year, origin, destination)).
+- Columns read: `year`, `iso3_o`, `iso3_d`, `country_exists_o`, `country_exists_d`, `contig` (1 = the two countries share a land border), `eu_o` (1 = origin is an EU member that year).
+- Used: year 2021 (the last year), pairs where both countries exist. Gravity's `TWN` = BACI's `S19`. BACI countries not in Gravity 2021: `ATF`, `BLM` (islands: no land border). `contig` is known for every existing pair. Gravity's EU members in 2021 equal the EU27 list in `config.yaml` (checked by the script).
+
+### `data/processed/contig_pairs.csv` (made by `src/download_gravity.py`)
+Country pairs with `contig` = 1 in 2021, both directions (650 rows = 325 borders). Columns `iso3_o`, `iso3_d` (BACI ISO3 codes).
+
+---
+
 ## 4. Other clean files
 
 ### `data/processed/chokepoints.csv`
@@ -177,7 +190,8 @@ One row per (country, region). Covers all 226 countries that trade in BACI 2024 
 |---|---|
 | `iso3` | BACI `country_iso3` |
 | `region` | Region code from `regions.yaml` |
-| `weight` | Share of the country's trade given to this region; weights of a country add up to 1. 1.0 for most countries. The 9 split countries (`config.yaml` → `country_splits`) have one row per region, with weight = share of the country's 2024 PortWatch port tonnes in that region (see `split_ports.csv`) |
+| `weight_export` | Share of the country's EXPORTS that leave from this region; a country's export weights add up to 1. 1.0 for most countries. The 9 split countries (`config.yaml` → `country_splits`) have one row per region, with weight = the region's share of the country's 2024 PortWatch port **export** tonnes (see `split_ports.csv`) |
+| `weight_import` | The same for IMPORTS, from the ports' 2024 **import** tonnes |
 | `landlocked` | True if the country has no seaport of its own (region = gateway region) |
 | `note` | Gateway explanation, special case, or "split" (from `regions.yaml` → `landlocked`, `notes`) |
 
@@ -193,7 +207,7 @@ One row per port of a split country with non-zero 2024 tonnes (445 ports). It sh
 | `sea_nm` | nautical miles | Sea distance to that region's port |
 | `sea_nm_to_candidates` | | Sea distances to every candidate region, for checking |
 
-Weight of (country, region) = Σ `volume_t` of the country's ports in the region / Σ `volume_t` of all its ports.
+Export weight of (country, region) = Σ `export_t` of the country's ports in the region / Σ `export_t` of all its ports; import weight: the same with `import_t`.
 
 ### `data/processed/routes.csv` (Phase 2.3, made by `src/routes.py`)
 Candidate sea routes for every ordered pair of the 28 regions (756 pairs, 2,266 routes, 1–6 per pair). Made with searoute 1.6.2 (Northwest Passage always closed), see SPEC §2.3 for the restriction search. Asia–Europe pairs also get the Cape of Good Hope route through Malacca (`config.yaml` → `routing.cape_via_malacca`); all 70 Asia–Europe pairs have one.
@@ -207,3 +221,16 @@ Candidate sea routes for every ordered pair of the 28 regions (756 pairs, 2,266 
 | `sail_days` | days | `length_nm / (speed_knots × 24)`, speed from `config.yaml` → `routing.speed_knots` |
 
 Region port CARIB (Colón) was moved from SPEC's 9.36 N, 79.90 W to 9.50 N, 79.95 W: the original point snapped to a network node inside the Panama Canal (see `regions.yaml`).
+
+### `data/processed/demand.csv` (Phase 3.1, made by `src/demand.py`)
+Annual sea trade between region pairs, from BACI 2024 (HS22 V202601). 752 region pairs (4 of the 756 have no trade: CN_E↔CN_N, OMAN↔REDSEA). Missing BACI quantities are imputed with the median value per tonne of the same HS2 chapter. Pairs dropped as land trade: `config.yaml` → `land_pairs`. Exporters' trade is shared over regions with `weight_export`, importers' with `weight_import`. Pairs inside one region are dropped. **Not yet multiplied by the scale factor s** (the model does that).
+
+| Column | Unit | Meaning |
+|---|---|---|
+| `o`, `d` | | Origin and destination region |
+| `tonnes` | metric tons/year | d_k, BACI tonnes (imputed q included) |
+| `value_usd` | USD/year | V_k, BACI value (FOB) |
+| `value_per_tonne_usd` | USD/t | V_k / d_k |
+
+### `outputs/tables/baseline_fit.csv` (Phase 3, made by `src/model.py`)
+One row per chokepoint mapped to PortWatch: `passage` (searoute name), `kind` (capacitated / validation only / reporting only), `portid`, `portname`, `observed_Mt` (PortWatch mean daily `capacity` 2019-01-01…2023-10-31 × 365, million t/year), `modeled_Mt` (baseline LP flow, million t/year), `modeled_over_observed`, `capacity_Mt` (99th percentile of daily tonnes × 365; capacitated only), `utilisation` (modeled / capacity), `shadow_price_usd_per_t` (USD per extra tonne of annual capacity).

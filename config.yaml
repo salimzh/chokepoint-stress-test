@@ -74,13 +74,46 @@ gdp:
     year: 2025                  # ASSUMPTION: the latest World Bank year, so all GDP values refer to the same year where possible (WEO values for 2025 may be IMF estimates)
 
 # -----------------------------------------------------------------------------
+# Phase 3.1 — CEPII Gravity (only the variable `contig`, for the land_pairs rule)
+# Citation: Conte, M., Cotterlaz, P. and Mayer, T. (2022), "The CEPII Gravity database",
+#   CEPII Working Paper 2022-05.
+# -----------------------------------------------------------------------------
+gravity:
+  release: V202211   # source: https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=8 — latest release listed on 2026-12-05 (older ones are under "legacy")
+  url: https://www.cepii.fr/DATA_DOWNLOAD/gravity/data/Gravity_csv_V202211.zip  # source: CSV download link on the page above
+  year: 2021         # source: last year in Gravity_V202211.csv (the script stops if a later year exists)
+  iso3_to_baci: {TWN: S19}  # source: BACI country_codes_V202601.csv names S19 "Other Asia, nes" (= Taiwan); Gravity uses TWN
+
+# -----------------------------------------------------------------------------
+# Phase 3.1 — demand: country pairs whose trade goes mostly by land or pipeline
+# are DROPPED from the sea model (SPEC.md §3.1 "land_pairs").
+# source: human decision at Checkpoint 2 (2026-12-05): three rules, a pair is dropped if ANY applies.
+# -----------------------------------------------------------------------------
+land_pairs:
+  contiguous: true   # rule 1: CEPII Gravity contig = 1 (the two countries share a land border), year gravity.year
+  # rule 2: both countries in the EU. source: EU member states, https://european-union.europa.eu/principles-countries-history/eu-countries_en
+  #   (27 members since 1 Feb 2020); the script checks the list equals Gravity's eu_o flag in gravity.year.
+  eu: [AUT, BEL, BGR, CYP, CZE, DEU, DNK, ESP, EST, FIN, FRA, GRC, HRV, HUN, IRL, ITA, LTU,
+       LUX, LVA, MLT, NLD, POL, PRT, ROU, SVK, SVN, SWE]
+  # rule 3: both countries in the Eurasian Economic Union. source: human decision at Checkpoint 2;
+  #   members listed at https://eec.eaeunion.org/en/
+  eaeu: [RUS, KAZ, BLR, KGZ, ARM]
+  # Exceptions to rule 1: pairs that share a land border but trade port-to-port by sea. They are
+  # KEPT (both directions). ASSUMPTION (human decision after the demand summary, 2026-12-05):
+  # Himalayan border, port-to-port bulk trade (e.g. Indian iron ore to China, 2024: 35 Mt).
+  sea_exceptions: [[IND, CHN], [CHN, PAK]]
+
+# -----------------------------------------------------------------------------
 # Phase 2.1 / 2.2 — regions and country -> region mapping
 # -----------------------------------------------------------------------------
 regions_file: regions.yaml   # source: SPEC.md §2 (maritime regions + representative ports + country lists)
 
 # Countries split over several coasts (SPEC.md §2.2).
-# Weight of region r for country c =
-#     (2024 import + export tonnes of c's ports assigned to r) / (same, all of c's ports)
+# Export weight of region r for country c =
+#     (2024 export tonnes of c's ports assigned to r) / (2024 export tonnes of all of c's ports);
+# import weight: the same with import tonnes. Exports of c leave with export weights, imports
+#   arrive with import weights. source: human decision after the demand summary (Phase 3,
+#   2026-12-05): direction-specific weights, because e.g. US Gulf ports mostly LOAD (oil, LNG).
 # source (weights): IMF PortWatch port volumes (portwatch.daily_ports_query_url, summed over
 #   portwatch.port_volume_year) and port locations (portwatch.ports_query_url); human decision at
 #   Checkpoint 2 (2026-12-05). The ports database itself holds only % shares, so the tonnes come
@@ -150,3 +183,38 @@ chokepoints:
     gibraltar: chokepoint8     # Gibraltar Strait
     sunda: chokepoint19        # Sunda Strait
     chili: chokepoint21        # Magellan Strait. Approximate: searoute 'chili' covers both the Magellan Strait and Cape Horn / Drake Passage. Reporting only
+
+# -----------------------------------------------------------------------------
+# Phase 3.2 — route cost per tonne (SPEC.md §3.2)
+#   c[k,r] = shipping_cost_per_tonne_nm x length_nm[r]
+#          + sum of toll_per_tonne[p] for the canals p on route r
+#          + value_per_tonne[k] x holding_rate_per_day x sail_days[r]
+# -----------------------------------------------------------------------------
+costs:
+  shipping_cost_per_tonne_nm: 0.004  # ASSUMPTION: SPEC.md §3.2 default (USD per tonne per nautical mile)
+  toll_per_tonne:                    # ASSUMPTION: SPEC.md §3.2 default (USD per tonne)
+    suez: 7
+    panama: 7
+  # Tolls are TRANSFERS (human decision at Checkpoint 2): the money goes from shippers to the canal's
+  # country; no resource is used up. Every solution reports (i) shipper cost including tolls,
+  # (ii) real resource cost excluding tolls, (iii) toll revenue by canal.
+  toll_recipient:
+    suez: Egypt     # source: the canal is owned and run by the Suez Canal Authority (Egypt), https://www.suezcanal.gov.eg
+    panama: Panama  # source: the canal is owned and run by the Panama Canal Authority (Panama), https://pancanal.com
+  holding_rate_per_day: 0.00025      # ASSUMPTION: SPEC.md §3.2 default (about 9%/year cost of capital on the cargo's value)
+  lost_trade_factor: 0.5             # ASSUMPTION: SPEC.md §3.2 default (penalty per unserved tonne = factor x value per tonne)
+
+# -----------------------------------------------------------------------------
+# Phase 3.4 — chokepoint capacities and the demand scale factor s
+# -----------------------------------------------------------------------------
+capacity:
+  field: capacity              # source: PortWatch Daily_Chokepoints_Data, "capacity" = estimated cargo tonnes carried per day (docs/data_dictionary.md §1.2)
+  percentile: 99               # ASSUMPTION: SPEC.md §3.4 default; Cap[c] = this percentile of daily tonnes x days_per_year
+  window_start: "2019-01-01"   # source: SPEC.md §3.4 (pre-crisis window)
+  window_end: "2023-10-31"     # source: SPEC.md §3.4 (last month before the Red Sea attacks)
+  days_per_year: 365           # source: SPEC.md §3.4
+scale:
+  chokepoints: [malacca, suez, panama]  # source: SPEC.md §3.4 (s makes the modeled baseline flow through these three = observed)
+  # Observed annual tonnes = MEAN daily tonnes over the capacity window x days_per_year.
+  # ASSUMPTION: SPEC §3.4 does not say which period is "observed"; we use the same pre-crisis window
+  # as the capacities, because the baseline model has no crisis (2024 Suez traffic was halved by it).

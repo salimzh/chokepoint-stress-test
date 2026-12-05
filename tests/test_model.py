@@ -1,0 +1,101 @@
+"""
+Tests of the LP (SPEC.md §3.5), run on the real project data in data/processed/.
+
+Run from the project folder:   python -m pytest tests -v
+"""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+import model
+
+RELATIVE_TOLERANCE = 1e-6
+ASIA_AND_GULF = ["CN_N", "CN_E", "CN_S", "JP", "KR", "SEA", "ID", "OCE", "IN_W", "IN_E", "GULF"]
+
+
+@pytest.fixture(scope="module")
+def baseline():
+    """The scaled baseline network and its capacities (built once for all tests)."""
+    config = model.load_yaml("config.yaml")
+    network, capacity, _, _ = model.baseline(config)
+    return config, network, capacity
+
+
+def same_cost(a: float, b: float) -> bool:
+    """Equal up to the solver's precision."""
+    return abs(a - b) <= RELATIVE_TOLERANCE * max(abs(a), abs(b), 1.0)
+
+
+def test_lp_always_feasible(baseline):
+    """1. Thanks to the unserved variables u, there is always a solution, even with every chokepoint closed."""
+    _, network, capacity = baseline
+    for factor in (1.0, 0.5, 0.0):
+        solution = model.solve(network, capacity * factor)  # raises if HiGHS finds no solution
+        assert np.isfinite(solution.objective)
+
+
+def test_closing_unused_chokepoint_changes_nothing(baseline):
+    """
+    2. Closing a chokepoint that no USED route crosses leaves the total cost unchanged.
+    Real-data subset: only the trade among Asia, Oceania, India and the Gulf. It
+    uses Malacca and Hormuz but never needs e.g. the Bosporus or Panama.
+    """
+    config, network, capacity = baseline
+    routes = model.read_processed(config, "routes.csv", keep_default_na=False)
+    pairs = network.pairs[network.pairs["o"].isin(ASIA_AND_GULF) & network.pairs["d"].isin(ASIA_AND_GULF)]
+    subset = model.build_network(pairs[["o", "d", "tonnes", "value_usd", "value_per_tonne_usd"]],
+                                 routes, config)
+    before = model.solve(subset, capacity)
+    unused = [c for c in capacity.index if before.flows.get(c, 0.0) <= 1e-6]
+    assert unused, "expected at least one chokepoint this trade does not use"
+    assert len(unused) < len(capacity), "expected this trade to use at least one chokepoint"
+    for chokepoint in unused:
+        closed = capacity.copy()
+        closed[chokepoint] = 0.0
+        assert same_cost(model.solve(subset, closed).objective, before.objective), chokepoint
+
+
+def test_cost_never_rises_when_capacity_grows(baseline):
+    """3. More capacity at any one chokepoint never makes the plan more expensive."""
+    _, network, capacity = baseline
+    for chokepoint in capacity.index:
+        costs = []
+        for factor in (0.0, 0.25, 0.5, 0.75, 1.0, 1.5):
+            changed = capacity.copy()
+            changed[chokepoint] = capacity[chokepoint] * factor
+            costs.append(model.solve(network, changed).objective)
+        for smaller, larger in zip(costs, costs[1:]):
+            assert larger <= smaller + RELATIVE_TOLERANCE * smaller, chokepoint
+
+
+def test_shadow_prices_not_negative(baseline):
+    """4. Every chokepoint shadow price is >= 0, at baseline and under stress (all capacities halved)."""
+    _, network, capacity = baseline
+    stressed = model.solve(network, capacity * 0.5)
+    assert (stressed.shadow_price > 1e-9).any(), "the stress test should make some capacity bind"
+    for solution in (model.solve(network, capacity), stressed):
+        assert (solution.shadow_price >= -1e-9).all()
+
+
+def test_every_pair_shipped_or_unserved(baseline):
+    """5. For every pair k:  sum over routes of x[k,r] + u[k] = d[k]."""
+    _, network, capacity = baseline
+    solution = model.solve(network, capacity * 0.5)  # some trade unserved: a stronger test
+    shipped = pd.Series(solution.x).groupby(network.paths["k"]).sum()
+    total = shipped.reindex(network.pairs["k"], fill_value=0.0).to_numpy() + solution.u
+    demand = network.pairs["tonnes"].to_numpy()
+    assert np.allclose(total, demand, rtol=RELATIVE_TOLERANCE, atol=1e-3)
+    assert solution.u.sum() > 0, "the stress test should leave some trade unserved"
+
+
+def test_tolls_are_transfers(baseline):
+    """
+    Not in SPEC §3.5 (checks addition B): shipper cost = real resource cost + all toll revenue,
+    and total cost = shipper cost + lost-trade penalty.
+    """
+    config, network, capacity = baseline
+    solution = model.solve(network, capacity * 0.5)
+    money = model.cost_breakdown(network, solution, config["costs"]["toll_recipient"])
+    assert same_cost(money["shipper_cost"], money["real_cost"] + sum(money["toll_revenue"].values()))
+    assert same_cost(money["total"], money["shipper_cost"] + money["lost_trade"])

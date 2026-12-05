@@ -129,6 +129,7 @@ Sanity checks: Jebel Ali→Rotterdam must pass `ormuz`; Constanta→Valencia mus
 
 ### 2.2 Country → region mapping (`data/processed/country_to_region.csv`)
 - Columns: `iso3, region, weight, landlocked, note`.
+  - Changed by human decision after the demand summary (Phase 3): `weight` is replaced by `weight_export` and `weight_import`. For split countries they are the region's shares of the country's 2024 PortWatch port export / import tonnes; for all other countries both are 1.
 - One region per country by default (main seaport). Large multi-coast countries may be split with weights summing to 1 (e.g., USA: US_E / US_G / US_W; Canada; Russia; China) — weights are `ASSUMPTION` in config and must be documented.
 - Landlocked countries → their main gateway region; `landlocked=True`; explain in `note`.
 
@@ -158,6 +159,8 @@ Map searoute passage names → PortWatch chokepoint IDs in `config.yaml` (docume
 - Aggregate BACI to region pairs k = (o, d): tonnes `d_k`, value `V_k` (USD), value per tonne `V_k / d_k`.
 - Apply country weights from 2.2.
 - Drop intra-region pairs. Drop pairs listed in `config.yaml → land_pairs` (trade mostly by land/pipeline; `ASSUMPTION`, documented).
+  - Added by human decision at Checkpoint 2: `land_pairs` = country pairs that share a land border (CEPII Gravity `contig` = 1), intra-EU pairs and intra-EAEU pairs (RUS, KAZ, BLR, KGZ, ARM). Applied at country level, before the region weights. Report the share of BACI tonnes and value removed by each rule.
+  - Added by human decision after the demand summary: `land_pairs.sea_exceptions` keeps IND–CHN and CHN–PAK (both directions; Himalayan border, port-to-port bulk trade). Split countries use EXPORT weights for their exports and IMPORT weights for their imports (see 2.2).
 - Missing `q`: impute with median value-per-tonne of the same HS2 chapter; report the share imputed.
 - Report % of world tonnes and value kept in the model.
 
@@ -187,6 +190,7 @@ P[k] = lost_trade_factor * V_k / d_k
 - Solve with `scipy.optimize.linprog(method="highs")` using sparse matrices.
 - Duals: `res.ineqlin.marginals` are ∂(objective)/∂(b_ub) and are ≤ 0 for "≤" constraints in a minimization. **Shadow price of chokepoint c = −res.ineqlin.marginals[c]** (USD per extra tonne of annual capacity). Explain this sign convention in a code comment.
 - Note: at baseline most capacities are not binding → shadow prices are 0. This is expected. Value appears in stress scenarios (Phase 4).
+- Added by human decision at Checkpoint 2: **tolls are transfers.** For every solution report (i) shipper cost including tolls, (ii) real resource cost excluding tolls, (iii) toll revenue by canal (Suez → Egypt, Panama → Panama).
 
 ### 3.4 Capacities
 - `Cap[c]` = percentile (config, default 99th) of daily PortWatch transit tonnage over the pre-crisis window 2019-01-01 → 2023-10-31, × 365.
@@ -260,4 +264,6 @@ App runs locally; screenshot saved to `outputs/figures/app.png`.
 - Limitations to list: aggregation to regions; fixed demand (no trade or price response); linear costs; no port congestion/queueing; route avoidance modeled as capacity caps; AIS data uncertainty; BACI tonnage imputation.
   - Added by human decision at Checkpoint 2 (2026-12-05):
     - **Panama and ship size:** the largest ships (Capesize bulk carriers, VLCC tankers, ultra-large container vessels) cannot use the Panama Canal. The model has one fleet, so it can send any cargo through Panama, including cargo that in reality moves on these ships.
-    - **Australia at Sydney:** all of Australia's trade is assigned to region AUS (port: Sydney), but most of its bulk exports (iron ore, LNG) leave from north-west Australia (Port Hedland, Dampier). Sea distances for Australian trade are therefore off (e.g. Sydney → Shanghai is longer than Port Hedland → Shanghai).
+    - **Australia at Sydney:** all of Australia's trade is assigned to region OCE (port: Sydney), but most of its bulk exports (iron ore, LNG) leave from north-west Australia (Port Hedland, Dampier). Sea distances for Australian trade are therefore off (e.g. Sydney → Shanghai is longer than Port Hedland → Shanghai).
+  - Added by human decision after the demand summary (Phase 3, 2026-12-05):
+    - **Russia → China by sea:** the land-border rule drops all RUS→CHN trade (287 Mt in BACI 2024), but part of it is seaborne (e.g. crude oil from western Russian ports to China via Suez and Malacca). Those tonnes are missing from the model's chokepoint flows.
