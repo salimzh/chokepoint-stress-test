@@ -183,6 +183,10 @@ Defaults in `config.yaml` (all flagged `ASSUMPTION` until the human replaces the
   - Corrected in Phase 4: the Checkpoint 3 values (5.67 and 6.45) divided by the canals' ship-size tonnages (Suez net tonnage, Panama PC/UMS) instead of cargo tonnes.
   - Added by human decision after Checkpoint 3: the toll revenue comparison is a **sanity check only**. It is not a calibration target. Report next to it the gap between the canal authorities' cargo tonnage and PortWatch tonnage (the two data sources do not agree).
   - Every parameter, the exact number found, its source, its date and whether it was read on the page or only in a search summary: `docs/parameters.md`.
+  - Changed by human decision after Checkpoint 4 (2026-12-05):
+    - **Liquid bulk:** the central value uses the VLCC five-year average of 11.74 USD/t (Platts, 21 June 2023, same article). The 20.91 USD/t spot rate of that day was near a peak and is now the upper bound of the sensitivity range.
+    - **Drewry WCI:** the figures used (1,027 and 1,171 USD/FEU) are the single route Shanghai → Rotterdam. The composite index on the same AJOT pages is 1,389.5 (5 Oct 2023) and 1,382 (30 Nov 2023). Both are documented as verified on the page by the human.
+    - **Capesize (Argus):** the human will verify it.
 
 ### 3.3 LP (path-based multicommodity flow)
 Variables: `x[k,r] ≥ 0` tonnes of pair k on route r; `u[k] ≥ 0` unserved tonnes.
@@ -216,6 +220,7 @@ P[k] = lost_trade_factor * V_k / d_k
   - `dry_bulk`: HS 25–26 (minerals, ores), 2701–2704 (coal, lignite, peat, coke), HS 10–12 (cereals, milling products, oilseeds), HS 31 (fertilizers). Refinements (`ASSUMPTION`, products usually carried by bulk carriers): petroleum coke 271311/271312, sugar 1701, residues and oilcake 2302–2306, wood chips and pellets 4401, pig iron 7201, direct-reduced iron 7203, ferrous scrap 7204, alumina 281820.
   - `general` (containerised and other general cargo): everything else.
   - Electricity (HS 2716) is not cargo and is dropped (`config.yaml → not_seaborne`, `ASSUMPTION`).
+  - Added by human decision after Checkpoint 4 (2026-12-05): HS 71 (pearls, precious stones, precious metals, jewellery, coins) is dropped too (`not_seaborne`). It travels by air: 0.58 Mt but 0.735 trillion USD (4.9% of the value kept before the change), e.g. Kyrgyzstan → Switzerland gold at 14 million USD/t. Other high-value goods also travel by air but stay in the model (limitation, §8).
 - Pairs become k = (o, d, g); `demand.csv` gets a `class` column. Imputation (3.1), land rules and region weights are unchanged.
 - Per class: `shipping_cost_per_tonne_nm[g]`; value per tonne from BACI for each (o, d, g) (holding cost and penalty); `panama_eligible_share[g]` = share of the class's tonnes carried on ships that fit the Neopanamax locks.
 - New LP rows (Panama ship size), for every k that has a route through Panama:
@@ -231,6 +236,18 @@ P[k] = lost_trade_factor * V_k / d_k
 - f is chosen (bisection) so that the modeled **baseline** Panama flow ≈ the observed PortWatch flow (pre-crisis mean, 322 Mt/yr). s (§3.4) is recomputed for every trial value of f.
 - **This is in-sample calibration on the baseline.** The 2024 (§4.1) and 2026 (§4.2) disruptions are not used to choose any number; they stay out-of-sample validation. No other chokepoint is calibrated.
 - Report the value of f.
+- Phase 4b: s is computed with the pipeline capacity rows of §3.8 in place. A pipeline row does not scale with demand, so s comes from a fixed-point iteration (s ← s × observed / modeled(s)) instead of one division.
+
+### 3.8 Bypass pipelines (added by human decision after Checkpoint 4, 2026-12-05)
+- Liquid bulk only (`config.yaml → pipelines`). Source: US EIA, *World Oil Transit Chokepoints*.
+  - **Hormuz bypass:** Saudi East-West (GULF → REDSEA, Yanbu) and UAE Abu Dhabi pipeline (GULF → OMAN, Fujairah), combined capacity about 4.7 million b/d (one capacity row for the two). Iran Goreh–Jask (GULF → OMAN), about 0.3 million b/d.
+  - **Suez bypass:** SUMED (REDSEA → MED_E), 2.5 million b/d.
+- Capacity in tonnes per year = million b/d × 10⁶ × 365 / barrels per tonne. The factor 7.33 barrels per tonne is the standard crude oil factor (OPEC, JODI workshop 2019).
+- EIA gives **total capacity, not spare capacity**. Part of it is used in normal times, and those exports are already in the baseline (Saudi exports from REDSEA, UAE exports from OMAN), so the bypass room is overstated. Documented in `docs/parameters.md`.
+- A route may be sea leg → pipeline(s) → sea leg. It never crosses the chokepoint its pipeline bypasses. At most 2 pipelines in a row (`max_chain`, `ASSUMPTION`: East-West then SUMED). For the same pipelines and the same chokepoints crossed, only the shortest route is kept. The routes are in `data/processed/pipeline_routes.csv`.
+- Cost of a pipeline route = sea legs (as any sea route) + tariff × number of pipelines used. Tariff = 5 USD/t per pipeline (`ASSUMPTION`, covers the tariff and the extra port handling). It is a real resource cost, not a transfer. Sensitivity ×0.5 / ×1.5 (§4.8).
+- Each capacity group is one LP row, like a chokepoint (`pipeline_<group>`). Its shadow price is reported with the chokepoints.
+- Test: only liquid bulk uses pipelines; no pipeline route crosses a bypassed chokepoint; pipeline flows ≤ capacity at baseline and with Hormuz and Suez closed.
 
 ### ✅ Checkpoint 3 — print/plot:
 - Baseline total cost (USD), total unserved tonnes.
@@ -245,12 +262,29 @@ P[k] = lost_trade_factor * V_k / d_k
 ### 4.1 Validation A — Red Sea crisis
 Set Bab-el-Mandeb capacity to its **observed 2024 average** (PortWatch). Compare predicted % change in annual tonnes at Suez, Bab-el-Mandeb and Cape of Good Hope (`south_africa`) vs observed % change (2024 vs pre-crisis baseline). Output table + bar chart "model vs reality" → `outputs/figures/validation_redsea.png`.
 - Added by human decision after Checkpoint 3 (2026-12-05): Panama capacity is also set to its observed 2024 level (the 2023–24 Panama drought), and Panama is compared too.
+- Changed by human decision after Checkpoint 4 (2026-12-05), for §4.1 and §4.2:
+  - **Caps.** Primary method: **relative caps**, Cap = modeled baseline flow × (1 + observed % change). Robustness check: **absolute caps**, Cap = observed level in the window. Both are reported. The observed % change for the relative cap is measured against the pre-crisis window 2019-01 → 2023-10, the same window as the baseline calibration (`config.yaml → scenarios.cap_reference`, `ASSUMPTION`).
+  - **Two reference windows.** Every observed change is reported against the 2019-01 → 2023-10 mean AND against Jan–Oct 2023 (the last pre-crisis months), to separate trade growth from rerouting. The error (model − observed, percentage points) is reported against both.
+  - **Southeast Asian straits.** Malacca + Sunda + Lombok combined is the primary comparison (searoute `malacca` + `sunda`; PortWatch Malacca + Sunda + Lombok). The individual straits are secondary. Groups are defined in `config.yaml → passage_groups`. Limitation in §8.
+  - Cost of each validation scenario (both cap methods) → `outputs/tables/validation_redsea_costs.csv` and `validation_2026_costs.csv`.
 
 ### 4.2 Validation B — 2026 disruptions
 Hormuz capacity at observed level after 2026-03-02; then add Bab-el-Mandeb at observed level after 2026-07-20. Compare predicted vs observed changes; report unserved tonnes and value. → `outputs/figures/validation_2026.png`.
+- Changed by human decision after Checkpoint 4 (2026-12-05): in stage 1 (2026-03-02 → 2026-07-19), Bab-el-Mandeb is also capped at its observed level in the same window (replicate actual conditions). Stage 2 runs 2026-07-20 → the last PortWatch day. Caps and reference windows as in §4.1.
 
 ### 4.3 Closure value
 For each capacitated chokepoint: capacity = 0 → Δ total cost (USD), unserved tonnes and value. Ranked table → `outputs/tables/closure_value.csv`.
+- Added by human decision after Checkpoint 4 (2026-12-05), for every closure (also §4.5):
+  - **Decomposition** of the social cost change (real resource cost + lost trade, tolls excluded) into
+    (a) **rerouting cost**: extra real resource cost of the trade still served (its real cost in the scenario − its baseline real cost per tonne × tonnes still served);
+    (b) **value of lost trade**: penalty × extra unserved tonnes;
+    (c) **saved shipping**: the baseline real cost no longer paid for the trade that is lost (negative).
+    (a) + (b) + (c) = Δ social cost.
+  - **Classification.** A closed chokepoint is **substitutable** when its average shadow price is close to the rerouting premium, and **non-substitutable** when it is close to the lost-trade penalty. The definitions are in `config.yaml`:
+    - average shadow price = Δ total cost / baseline tonnes through it;
+    - rerouting premium = extra shipper cost of all trade still served / tonnes of its trade still served;
+    - penalty = tonne-weighted penalty of its trade.
+    Operational rule (`ASSUMPTION`): substitutable when |ln(shadow / premium)| < |ln(shadow / penalty)|.
 
 ### 4.4 Value curves
 For each chokepoint: capacity from 100% to 0% in 10% steps → total cost. Plot all curves → `outputs/figures/value_curves.png`. The slope of each curve = shadow price; report where curves become steep.
@@ -260,6 +294,7 @@ For each chokepoint: capacity from 100% to 0% in 10% steps → total cost. Plot 
 
 ### 4.6 Country incidence
 Allocate each pair's Δcost to exporter and importer countries in proportion to their BACI value within the pair; exporter/importer split from config (default 50/50, `ASSUMPTION`). Rank countries by Δcost / GDP → `outputs/tables/incidence.csv`. Show Central Asia separately.
+- Changed by human decision after Checkpoint 4 (2026-12-05): Central Asia is **not reported for now**. Its results depend on a single Black Sea gateway. Alternative land gateways will be added in a separate phase, and Central Asia will be reported then.
 
 ### 4.7 Extension (ask the human first) — Middle Corridor
 Add a non-sea route CN_E/CN_N → BLACK/EU via Kazakhstan and the Caspian with capacity and cost per tonne from config (the human will provide sourced numbers). Measure how much it reduces costs under each closure.
@@ -270,9 +305,17 @@ Vary shipping cost, holding rate, lost-trade factor and capacity percentile by �
   - Every parameter without a source (`ASSUMPTION`) or taken from an unverified snapshot is varied too: shipping cost per class over the [low, high] range documented in `config.yaml`; `panama_eligible_share` per class (±50%, capped at 1); the dry-bulk refinement list (with / without); the electricity exclusion (with / without).
   - **Europe–US reassignment run:** reassign Europe ↔ US trade from US_W to US_E / US_G (in proportion to their weights) and report how the Panama results change (Panama tonnes, binding constraints and shadow prices, Panama closure value).
 - Implementation (Phase 4): every run re-fits s and the Panama friction f and redoes the 7 closures. The Europe–US run is reported twice, with f re-fitted and with f fixed at the base value. The capacity percentile run uses 99 × 0.5 = 49.5 and 99 × 1.5 capped at 100 (`ASSUMPTION`). Spearman ρ compares each run's closure values with the base run's.
+- Added by human decision after Checkpoint 4 (2026-12-05):
+  - **Lost-trade factor:** 0.25, 0.75 and 1.0 (base 0.5). This replaces the lost-trade ×0.5 / ×1.5 runs; 0.25 and 0.75 are the same values.
+  - **Pipeline tariff** (§3.8): ×0.5 / ×1.5.
+  - Every run reports the classification of §4.3 (substitutable / non-substitutable) and the lost-trade share of each closure value.
+- Added in Phase 4b, listed at Checkpoint 4b for approval: **pipeline capacity ×0.5** (EIA capacity is not spare capacity, §3.8) and **no pipelines** (capacity 0, the Checkpoint 4 model).
 
 ### ✅ Checkpoint 4
 All figures/tables saved; `outputs/results_summary.md` with the key numbers and 5 bullet-point findings (numbers only — no speculation).
+
+### ✅ Checkpoint 4b (human decision after Checkpoint 4, 2026-12-05)
+Re-run Phase 4 with the changes marked "after Checkpoint 4" (§3.2, §3.6, §3.8, §4.1–§4.3, §4.6, §4.8, §8). Same outputs, and the same `results_summary.md` rules.
 
 ---
 
@@ -304,3 +347,7 @@ App runs locally; screenshot saved to `outputs/figures/app.png`.
   - Added by human decision after Checkpoint 3 (2026-12-05):
     - **Europe ↔ US West Coast:** the US split weights are the same for every trading partner, so part of Europe–US trade starts or ends on the US West Coast and must cross Panama (80 Mt at baseline, 17% of modeled Panama tonnes). In reality most of this trade uses Atlantic and Gulf ports. Sensitivity run in 4.8.
     - **Cape Horn / Magellan:** searoute's `chili` passage stands for both the Magellan Strait and Cape Horn / Drake Passage, while PortWatch only counts the Magellan Strait. Modeled and observed tonnes are not comparable; reporting only, labelled "Cape Horn / Magellan (searoute chili)".
+  - Added by human decision after Checkpoint 4 (2026-12-05):
+    - **Air cargo:** HS 71 is dropped because it travels by air (§3.6). Other high-value goods also travel by air (e.g. pharmaceuticals, electronics) but stay in the model as sea cargo. Their high value per tonne raises the holding cost and the lost-trade penalty.
+    - **Southeast Asia routing:** when traffic avoids Suez and goes around the Cape, searoute sends Asia–Europe ships through Sunda (or Lombok) instead of Malacca. The model therefore moves tonnes between the individual straits that in reality mostly stay in Malacca. This is why the Southeast Asian straits are compared combined (§4.1).
+    - **Bypass pipelines** (§3.8): (i) EIA capacities are total, not spare; part is already used by exports that the baseline ships from REDSEA and OMAN; (ii) pipelines link regions, so any liquid bulk of region GULF can use them (in reality only some exporters' crude oil reaches them; the class `liquid_bulk` also includes LNG and LPG); (iii) the tariff is an `ASSUMPTION`.

@@ -7,11 +7,12 @@ One row per parameter in `config.yaml` that sets a number in the model. Columns:
 - **Date**: the date (or period) the figure refers to. All pages were accessed on 2026-12-05.
 - **How read**:
   - **page**: read on the source page or document itself.
+  - **page (human)**: the page refused automated access; the human read it and confirmed the figure (after Checkpoint 4, 2026-12-05).
   - **search summary**: only seen in a search-engine summary. The page refused automated access (HTTP 403) and was not read. These figures must be checked by hand.
   - **ASSUMPTION**: no source; varied in the sensitivity analysis (SPEC §4.8, `outputs/tables/sensitivity.csv`).
   - **computed**: computed by the project's code from the data.
 
-Annual averages are used where a free source has them (tolls, cargo tonnage, container weights). The freight rates are single days in 2023. The Baltic Exchange and Clarksons publish annual averages of these routes, but only to subscribers, so the rates stay ASSUMPTION ranges (human decision after Checkpoint 3).
+Annual averages are used where a free source has them (tolls, cargo tonnage, container weights, and the VLCC five-year average). The dry-bulk and container freight rates are single days in 2023. The Baltic Exchange and Clarksons publish annual averages of these routes, but only to subscribers, so the rates stay ASSUMPTION ranges (human decision after Checkpoint 3).
 
 ## 1. Shipping cost per tonne per nautical mile (`costs.shipping_cost_per_tonne_nm`)
 
@@ -23,12 +24,14 @@ Rate per nm = freight rate on a benchmark route (USD/t) / length of that route (
 | C5 Capesize, Port Hedland → Qingdao (3,531 nm) | 0.00205–0.00272 | USD per t per nm | "7.25 USD/t" (late Aug 2023) and "9.60 USD/t" (19 Sep 2023) | [Argus, "Pacific Capesize rates hit 2023 high"](https://www.argusmedia.com/en/news-and-insights/latest-market-news/2490732-pacific-capesize-rates-hit-2023-high) | Aug–Sep 2023 (single days) | search summary |
 | C3 Capesize, Tubarão → Qingdao (11,137 nm) | 0.00198 | USD per t per nm | "22 USD/t" | same Argus article | 19 Sep 2023 (single day) | search summary |
 | (dropped) C3 bid | not used | USD/t | "19.5" | [S&P Global Platts Dry Freight Wire PDF](https://www.spglobal.com/platts/plattscontent/_assets/_files/en/productsservices/market-reports/dry-freight-wire-030818.pdf) | not confirmed (the file name suggests 2018) | search summary; dropped because its date could not be confirmed |
-| liquid_bulk (midpoint) | 0.0027 (range 0.00188–0.00358) | USD per t per nm | range 11.0–20.9 USD/t on TD3C Ras Tanura → Ningbo (5,844 nm) | computed from the 2 rows below | 2023 | computed; **ASSUMPTION** range |
-| VLCC TD3C, Middle East Gulf → China | 0.00188–0.00358 | USD/t | "20.91 USD/t" on 21 Jun 2023, "having surged 90% since the start of June" (so about 11.0 USD/t at the start of June = 20.91 / 1.9) | [S&P Global Commodity Insights, "Global VLCC freight points downward as Saudi crude production cuts bite"](https://www.spglobal.com/commodity-insights/en/news-research/latest-news/crude-oil/062223-global-vlcc-freight-points-downward-as-saudi-crude-production-cuts-bite-sources) | 1–21 Jun 2023 (single days) | search summary |
+| liquid_bulk (central) | 0.00201 (range 0.00188–0.00358) | USD per t per nm | central = five-year average 11.74 USD/t; upper bound 20.91 USD/t; lower bound about 11.0 USD/t; TD3C Ras Tanura → Ningbo = 5,844 nm | computed from the row below (human decision after Checkpoint 4: the five-year average is the central value, 20.91 the upper bound) | — | computed; **ASSUMPTION** range |
+| VLCC TD3C, Middle East Gulf → China | 11.74 (central), 20.91 (upper), 11.0 (lower) | USD/t | "20.91 USD/t" on 21 Jun 2023, near a peak; five-year average "11.74" USD/t; rates "surged 90% since the start of June" (so about 11.0 USD/t at the start of June = 20.91 / 1.9) | [S&P Global Commodity Insights, "Global VLCC freight points downward as Saudi crude production cuts bite"](https://www.spglobal.com/commodity-insights/en/news-research/latest-news/crude-oil/062223-global-vlcc-freight-points-downward-as-saudi-crude-production-cuts-bite-sources) | 21 Jun 2023 (single day) and a five-year average | page (human) |
 | VLCC Ras Tanura → Ningbo, 270 kt (check) | inside the range | USD/t | "WS 54.00" = "14.22" USD/t | [Argus Tanker Freight sample report](https://view.argusmedia.com/rs/584-BUW-606/images/PRO-sample-report-Argus_Tanker_Freight-102523.pdf?version=0) | 25 Oct 2023 (single day) | page |
 | general (midpoint) | 0.0047 (range 0.00432–0.00502) | USD per t per nm | 52.2–59.6 USD/t on Shanghai → Rotterdam (10,514 nm), minus the Suez toll of 6.79 USD/t = 45.4–52.8 USD/t | computed from the 4 rows below | 2023 | computed; **ASSUMPTION** range |
-| Drewry WCI Shanghai → Rotterdam, low end | 1,027 USD per 40 ft | USD per FEU | "1,027" | [AJOT, Drewry World Container Index, 5 Oct](https://www.ajot.com/news/drewry-world-container-index-05-oct) | 5 Oct 2023 (single day) | search summary |
-| Drewry WCI Shanghai → Rotterdam, high end | 1,171 USD per 40 ft | USD per FEU | "1,171" | [AJOT, Drewry World Container Index, November 30th](https://www.ajot.com/news/drewry-world-container-index-november-30th) | 30 Nov 2023 (single day; before the Red Sea attacks) | search summary |
+| Drewry WCI, single route Shanghai → Rotterdam, low end | 1,027 USD per 40 ft | USD per FEU | "1,027" for the Shanghai → Rotterdam route (the composite index on the same page: 1,389.5) | [AJOT, Drewry World Container Index, 5 Oct](https://www.ajot.com/news/drewry-world-container-index-05-oct) | 5 Oct 2023 (single day) | page (human) |
+| Drewry WCI, single route Shanghai → Rotterdam, high end | 1,171 USD per 40 ft | USD per FEU | "1,171" for the Shanghai → Rotterdam route (the composite index on the same page: 1,382) | [AJOT, Drewry World Container Index, November 30th](https://www.ajot.com/news/drewry-world-container-index-november-30th) | 30 Nov 2023 (single day; before the Red Sea attacks) | page (human) |
+
+The model uses the **single route** Shanghai → Rotterdam, not the composite. The composite averages 8 routes (including the transpacific), so dividing it by the length of one route would be wrong.
 | Tonnes per loaded TEU | 9.83 (19.66 per 40 ft) | t per TEU | 772.4 Mt of goods in large containers (EU27) | [Eurostat API, table mar_mg_am_cwhc](https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/mar_mg_am_cwhc?format=JSON&lang=EN&time=2023) | calendar 2023 (annual) | page (API) |
 | Loaded TEU (denominator of the row above) | 78.59 M | TEU | 96.68 M TEU in total, 18.09 M of them empty | [Eurostat API, table mar_mg_am_cvh](https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/mar_mg_am_cvh?format=JSON&lang=EN&time=2023) | calendar 2023 (annual) | page (API) |
 
@@ -63,6 +66,19 @@ The toll revenue comparison is a **sanity check only**. It is not used in the LP
 
 No public source gives these shares by class. The [UNCTAD Review of Maritime Transport 2024, chapter II](https://unctad.org/system/files/official-document/rmt2024ch2_en.pdf) gives fleet shares by ship type, not by size.
 
+## 3b. Bypass pipelines (`pipelines`, SPEC §3.8; liquid bulk only)
+
+| Parameter | Value used | Unit | Exact number found | Source | Date | How read |
+|---|---|---|---|---|---|---|
+| capacity_million_bpd.saudi_uae (East-West GULF → REDSEA + Abu Dhabi GULF → OMAN, one shared row) | 4.7 (= 234.0 Mt/yr) | million b/d | "Saudi Aramco's East-West crude oil pipeline and the UAE's Abu Dhabi pipeline together could provide about 4.7 million b/d of capacity to bypass the strait" | [US EIA, World Oil Transit Chokepoints](https://www.eia.gov/international/analysis/special-topics/World_Oil_Transit_Chokepoints) | last updated 3 Mar 2026 | page |
+| capacity_million_bpd.goreh_jask (GULF → OMAN) | 0.3 (= 14.9 Mt/yr) | million b/d | "The pipeline's effective capacity remains around 0.3 million b/d" | same EIA page | 3 Mar 2026 | page |
+| capacity_million_bpd.sumed (REDSEA → MED_E, northbound) | 2.5 (= 124.5 Mt/yr) | million b/d | SUMED "transports crude oil north through Egypt between the ports of Ain Sukhna and Sidi Kerir" and "has a capacity of 2.5 million b/d" | same EIA page | 3 Mar 2026 | page |
+| barrels_per_tonne | 7.33 | barrels per metric tonne of crude | Standard factors table: "Metric tonne 7.33" barrels (slide 4); "Brent – 7.52", "Dubai – 7.20" barrels per metric tonne (slide 5) | [OPEC Secretariat, "Conversion Factors (volume to mass and vice versa)", Joint APEC-JODI Workshop on Oil and Gas Statistics](https://www.jodidata.org/_resources/files/events/joint-apec-jodi-training-workshop-on-oil-and-gas-statistics/04.-conversion-factors-volume-to-mass-and-vice-versa.pdf) | Tokyo, June 2019 | page |
+| tariff_usd_per_t | 5.0 per pipeline used | USD/t | — (about 0.68 USD per barrel; covers the tariff and the extra port handling) | — | — | **ASSUMPTION** (sensitivity ×0.5 / ×1.5) |
+| max_chain | 2 | pipelines in a row | — | — | — | **ASSUMPTION** |
+
+EIA gives **capacity, not spare capacity**. The page does not say how much of the 4.7 million b/d is already used. The model's baseline already ships 103.3 Mt (BACI, before s) of Saudi liquid exports from REDSEA and 48.4 Mt of UAE liquid exports from OMAN, because the port-based split weights put them there. In reality, part of these tonnes reaches the coast through the same pipelines, so the model's room to bypass Hormuz is an upper bound. The sensitivity analysis halves the pipeline capacity, and also removes the pipelines.
+
 ## 4. Other cost parameters
 
 | Parameter | Value used | Unit | Exact number found | Source | Date | How read |
@@ -78,11 +94,11 @@ No public source gives these shares by class. The [UNCTAD Review of Maritime Tra
 | capacity.percentile | 99 | percentile of daily tonnes | — | SPEC.md §3.4 default | — | **ASSUMPTION** |
 | capacity window | 2019-01-01 to 2023-10-31 | dates | — | SPEC.md §3.4 | — | SPEC |
 | capacity.field | PortWatch `capacity` | t per day | daily estimated cargo tonnes | [IMF PortWatch, Daily Chokepoints Data](https://portwatch.imf.org/) | 2019-01-01 to 2026-11-29 | page (API, cached in data/raw/) |
-| scale factor s | 1.1791 | — | observed 3,858 Mt / modeled 3,272 Mt (Malacca + Suez + Panama) | computed (SPEC §3.4) | pre-crisis window | computed, **in-sample** |
-| Panama friction f | 4.61 | USD/t on every route through Panama | modeled baseline Panama flow 319.8 Mt vs target 321.7 Mt | computed by bisection (SPEC §3.7) | pre-crisis window | computed, **in-sample** |
+| scale factor s | 1.2370 | — | observed 3,858 Mt / modeled 3,119 Mt (Malacca + Suez + Panama; pipelines kept at their capacity, so s is found by repeating s ← s × observed / modeled) | computed (SPEC §3.4) | pre-crisis window | computed, **in-sample** |
+| Panama friction f | 2.73 | USD/t on every route through Panama | modeled baseline Panama flow 324.3 Mt vs target 321.7 Mt | computed by bisection (SPEC §3.7) | pre-crisis window | computed, **in-sample** |
 | calibration.panama_friction search interval, tolerance, steps | [0, 100], 0.5 Mt, 40 | USD/t, Mt, steps | — | — | — | **ASSUMPTION** |
 
-s and f are the only numbers fitted to data, and both are fitted to the pre-crisis baseline only. The 2024 Red Sea and 2026 Hormuz / Bab-el-Mandeb validations use no fitted number, so they are out-of-sample tests. The LP flow moves in steps, so f stops at the closest step: 319.8 Mt, 1.9 Mt below the target.
+s and f are the only numbers fitted to data, and both are fitted to the pre-crisis baseline only. The 2024 Red Sea and 2026 Hormuz / Bab-el-Mandeb validations use no fitted number, so they are out-of-sample tests. The LP flow moves in steps, so f stops at the closest step: 324.3 Mt, 2.6 Mt above the target.
 
 ## 6. Demand
 
@@ -90,7 +106,7 @@ s and f are the only numbers fitted to data, and both are fitted to the pre-cris
 |---|---|---|---|---|---|---|
 | quantity_cleaning.low_ratio | 0.2 | × reference unit value | — | human decision after Checkpoint 3 (band 0.2×–5×; only the lower side applied, see `config.yaml`) | — | human decision |
 | quantity_cleaning.min_tonnes | 1,000,000 | t per flow | — | — | — | **ASSUMPTION** |
-| not_seaborne | ["2716"] (electricity) | HS code | — | human decision after Checkpoint 3 | — | **ASSUMPTION** (accepted) |
+| not_seaborne | ["2716", "71"] (electricity; precious stones, metals, jewellery) | HS code | HS 71: 0.58 Mt but 0.735 tn USD of kept demand (4.9% of value) | human decision after Checkpoint 3 (2716) and Checkpoint 4 (71: travels by air) | — | **ASSUMPTION** (2716, accepted) / human decision (71) |
 | energy_reporting | ["27"] | HS prefix | — | human decision after Checkpoint 3 | — | human decision |
 | commodity_classes, dry-bulk refinements | 13 HS codes (see `config.yaml`) | — | — | — | — | **ASSUMPTION** |
 | Country split weights (USA, CAN, RUS, CHN, IND, MEX, SAU, ARE, FRA) | `data/processed/country_to_region.csv` | share of the country's port tonnes | 2024 port export / import tonnes | [IMF PortWatch, Daily Ports Data](https://portwatch.imf.org/) | 2024 (annual) | page (API) |
@@ -100,6 +116,11 @@ s and f are the only numbers fitted to data, and both are fitted to the pre-cris
 | Parameter | Value used | Unit | Exact number found | Source | Date | How read |
 |---|---|---|---|---|---|---|
 | incidence.exporter_share | 0.5 | share of a pair's cost change | — | SPEC.md §4.6 default | — | **ASSUMPTION** |
+| scenarios.cap_methods | relative (primary), absolute (robustness) | — | — | human decision after Checkpoint 4 | — | human decision |
+| scenarios.reference_windows | 2019-01-01 to 2023-10-31; 2023-01-01 to 2023-10-31 | dates | — | SPEC §3.4; human decision after Checkpoint 4 | — | SPEC / human decision |
+| scenarios.cap_reference | pre_crisis (2019-01 to 2023-10) | — | — | same window as the calibration | — | **ASSUMPTION** |
+| closure classification rule | log-distance of the average shadow price to the rerouting premium vs the penalty | — | — | human decision after Checkpoint 4 (the classes); the operational rule is ours | — | **ASSUMPTION** |
+| sensitivity.lost_trade_factors | 0.25, 0.75, 1.0 | — | — | SPEC §4.8 (±50%) + human decision after Checkpoint 4 (1.0) | — | SPEC / human decision |
 | sensitivity.factor | 0.5 | ± share | — | SPEC.md §4.8 | — | SPEC |
 | sensitivity.percentile_cap | 100 | percentile | 99 × 1.5 = 148.5 is not a percentile | — | — | **ASSUMPTION** |
 | validation_2026.compare | Hormuz, Bab-el-Mandeb, Suez, Cape, Malacca | — | — | — | — | **ASSUMPTION** |

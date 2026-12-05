@@ -19,13 +19,16 @@ Variants (factor = config sensitivity.factor = 0.5, i.e. x0.5 and x1.5):
     shipping cost, all classes            x0.5 / x1.5
     shipping cost, one class at a time    low / high end of the documented range
     holding rate                          x0.5 / x1.5
-    lost-trade factor                     x0.5 / x1.5
+    lost-trade factor                     0.25 / 0.75 / 1.0 (base 0.5)
     capacity percentile                   99 x 0.5 = 49.5 / 99 x 1.5, capped at 100
     Panama eligible share, one class      x0.5 / x1.5 (capped at 1)
+    pipeline tariff                       x0.5 / x1.5
+    pipeline capacity                     x0.5 (stands for spare instead of total capacity) / 0 (no pipelines)
     dry-bulk refinement list              without
     electricity (HS 2716)                 included
     Europe-US trade off the US West Coast moved to US_E / US_G,
         once with f re-fitted and once with f kept at the base value.
+Every run also records each chokepoint's classification (substitutable or not, SPEC §4.3).
 
 Run from the project folder:   python src/sensitivity.py
 """
@@ -78,11 +81,19 @@ def multiplier_variants(config: dict) -> list:
                             changed(config, ["costs", "shipping_cost_per_tonne_nm"], rates)))
         runs.append(variant(f"holding rate {tag}", "holding_rate_per_day", tag,
                             changed(config, ["costs", "holding_rate_per_day"], costs["holding_rate_per_day"] * mult)))
-        runs.append(variant(f"lost-trade factor {tag}", "lost_trade_factor", tag,
-                            changed(config, ["costs", "lost_trade_factor"], costs["lost_trade_factor"] * mult)))
+        tariff = config["pipelines"]["tariff_usd_per_t"] * mult
+        runs.append(variant(f"pipeline tariff {tag}", "pipelines.tariff_usd_per_t", f"{tariff:g}",
+                            changed(config, ["pipelines", "tariff_usd_per_t"], tariff)))
         percentile = min(config["capacity"]["percentile"] * mult, config["sensitivity"]["percentile_cap"])
         runs.append(variant(f"capacity percentile {percentile:g}", "capacity percentile", f"{percentile:g}",
                             changed(config, ["capacity", "percentile"], percentile)))
+    for factor in config["sensitivity"]["lost_trade_factors"]:
+        runs.append(variant(f"lost-trade factor {factor:g}", "lost_trade_factor", f"{factor:g}",
+                            changed(config, ["costs", "lost_trade_factor"], factor)))
+    pipes = config["pipelines"]["capacity_million_bpd"]
+    for mult, name in ((1 - f, f"pipeline capacity x{1 - f:g}"), (0.0, "no pipelines (capacity 0)")):
+        runs.append(variant(name, "pipelines.capacity_million_bpd", f"x{mult:g}",
+                            changed(config, ["pipelines", "capacity_million_bpd"], {g: v * mult for g, v in pipes.items()})))
     return runs
 
 
@@ -152,27 +163,34 @@ def reassign_europe_us(countries: pd.DataFrame, mapping: pd.DataFrame, rule: dic
 # ---------------------------------------------------------------------------
 # One run
 # ---------------------------------------------------------------------------
-def closure_values(network, capacity) -> tuple:
-    """Baseline solution and Delta total cost (bn USD/yr) of closing each capacitated chokepoint."""
+def closure_values(network, capacity, chokepoints: list) -> tuple:
+    """Baseline solution and the closure table (Delta total cost, parts, classification) of each chokepoint."""
     base = model.solve(network, capacity)
     base_money = scenarios.money(network, base)
-    table, _ = scenarios.closures(network, capacity, base_money, {c: [c] for c in capacity.index})
-    return base, base_money, table.set_index("scenario")["d_total_bn"]
+    table, _ = scenarios.closures(network, capacity, base, base_money, {c: [c] for c in chokepoints})
+    return base, base_money, table.set_index("scenario")
 
 
-def describe(network, base, base_money, calibration, values: pd.Series) -> dict:
+def describe(base, base_money, calibration, closures: pd.DataFrame) -> dict:
     """The numbers recorded for every run."""
     binding = base.shadow_price[base.shadow_price > 1e-6]
     size = base.panama_size_price[base.panama_size_price > 1e-6]
+    values = closures["d_total_bn"]
     ranking = values.sort_values(ascending=False)
+    pipes = base.flows[base.flows.index.str.startswith(model.pipelines.PREFIX)]
     return {"s": calibration["s"], "friction_usd_per_t": calibration["friction"],
             "panama_flow_Mt": base.flows.get("panama", 0.0) / 1e6,
             "base_total_bn": base_money["total"] / 1e9, "base_real_bn": base_money["real"] / 1e9,
             "base_unserved_Mt": base_money["unserved_t"] / 1e6,
+            "pipeline_flow_Mt": ";".join(f"{g.replace(model.pipelines.PREFIX, '')}:{v / 1e6:.1f}"
+                                         for g, v in pipes.items()),
             "binding_capacity": ";".join(f"{c}:{p:.2f}" for c, p in binding.items()),
             "n_size_rows_binding": len(size),
             "size_price_median": float(size.median()) if len(size) else 0.0,
             **{f"closure_{c}_bn": v for c, v in values.items()},
+            **{f"lost_share_{c}": closures.loc[c, "lost_trade_value_bn"] / closures.loc[c, "d_social_bn"]
+               for c in values.index},
+            **{f"class_{c}": closures.loc[c, "classification"] for c in values.index},
             "ranking": " > ".join(scenarios.label_of({}, c) for c in ranking.index)}
 
 
@@ -186,9 +204,9 @@ def run(spec: dict, prepared: dict, base_countries: pd.DataFrame, mapping: pd.Da
         demand = demand_module.demand_table(countries)
     start = time.perf_counter()
     network, capacity, _, calibration = model.baseline(config, demand=demand, friction=spec["friction"])
-    base, base_money, values = closure_values(network, capacity)
+    base, base_money, closures = closure_values(network, capacity, config["chokepoints"]["capacitated"])
     row = {key: spec[key] for key in ("variant", "parameter", "setting")}
-    row.update(describe(network, base, base_money, calibration, values))
+    row.update(describe(base, base_money, calibration, closures))
     row["moved_Mt_unscaled"] = moved / 1e6
     row["seconds"] = time.perf_counter() - start
     return row
@@ -220,9 +238,17 @@ def print_report(table: pd.DataFrame) -> None:
           f"lowest rho = {table['spearman_rho'].min():.3f}")
     for r in changed_rows.itertuples():
         print(f"    {r.variant:42s} rho {r.spearman_rho:.3f}: {r.ranking}")
-    print("\nPanama details (baseline Panama flow, binding rows, Panama closure value):")
-    cols = ["variant", "friction_usd_per_t", "panama_flow_Mt", "binding_capacity", "n_size_rows_binding",
-            "size_price_median", "closure_panama_bn", "moved_Mt_unscaled"]
+    classes = [c for c in table.columns if c.startswith("class_")]
+    print("\nClassification (S = substitutable, N = non-substitutable) and lost-trade share of each closure:")
+    view = table[["variant"]].copy()
+    for column in classes:
+        c = column.replace("class_", "")
+        view[c] = [f"{'S' if k == 'substitutable' else 'N'} {100 * share:3.0f}%"
+                   for k, share in zip(table[column], table[f"lost_share_{c}"])]
+    print(view.to_string(index=False))
+    print("\nPanama and pipeline details (baseline flows, binding rows, Panama closure value):")
+    cols = ["variant", "friction_usd_per_t", "panama_flow_Mt", "pipeline_flow_Mt", "binding_capacity",
+            "n_size_rows_binding", "size_price_median", "closure_panama_bn", "moved_Mt_unscaled"]
     print(table[cols].round(2).to_string(index=False))
 
 

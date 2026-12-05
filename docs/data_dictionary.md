@@ -222,8 +222,22 @@ Candidate sea routes for every ordered pair of the 28 regions (756 pairs, 2,266 
 
 Region port CARIB (Colón) was moved from SPEC's 9.36 N, 79.90 W to 9.50 N, 79.95 W: the original point snapped to a network node inside the Panama Canal (see `regions.yaml`).
 
+### `data/processed/pipeline_routes.csv` (Phase 4b, SPEC §3.8, made by `src/pipelines.py`)
+Routes that use a bypass pipeline: sea leg → pipeline (or two pipelines in a row) → sea leg. For inspection only: `src/model.py` builds the same routes itself from `routes.csv` and `config.yaml` → `pipelines`. 2,567 routes: `sumed` 2,274, `eastwest` 104, `abu_dhabi` 69, `goreh_jask` 69, `eastwest+sumed` 51. Only liquid bulk may use them.
+
+| Column | Unit | Meaning |
+|---|---|---|
+| `o`, `d` | | Origin and destination region |
+| `route_id` | | 100, 101, … (sea routes use 0, 1, 2, …) |
+| `length_nm` | nautical miles | Length of the sea legs only (the pipeline itself is not counted) |
+| `passages` | | Chokepoints crossed by the sea legs, plus the pipeline capacity group(s) (`pipeline_saudi_uae`, `pipeline_goreh_jask`, `pipeline_sumed`), sorted, `;`-separated. Never contains the chokepoint the pipeline bypasses |
+| `sail_days` | days | Sailing days of the sea legs (time in the pipeline is not counted) |
+| `pipeline` | | Pipelines used, joined with `+`, e.g. `eastwest+sumed` |
+
+For the same pair, pipelines and chokepoints crossed, only the shortest combination of sea legs is kept.
+
 ### `data/processed/demand.csv` (Phase 3.1, made by `src/demand.py`)
-Annual sea trade between region pairs by commodity class and energy flag, from BACI 2024 (HS22 V202601). One row per (o, d, class, energy): 2,905 rows over 752 region pairs (4 of the 756 have no trade: CN_E↔CN_N, OMAN↔REDSEA). Before anything else, BACI quantity outliers are fixed (`config.yaml` → `quantity_cleaning`: flows of at least 1 Mt priced below 0.2 × the tonne-weighted HS6 median of the other flows get q = value / median; 21 flows, 213.2 → 31.2 Mt). Missing BACI quantities are imputed with the median value per tonne of the same HS2 chapter. Electricity (HS 2716, `config.yaml` → `not_seaborne`) is dropped. Pairs dropped as land trade: `config.yaml` → `land_pairs`. Exporters' trade is shared over regions with `weight_export`, importers' with `weight_import`. Pairs inside one region are dropped. **Not yet multiplied by the scale factor s** (the model does that).
+Annual sea trade between region pairs by commodity class and energy flag, from BACI 2024 (HS22 V202601). One row per (o, d, class, energy): 2,905 rows over 752 region pairs (4 of the 756 have no trade: CN_E↔CN_N, OMAN↔REDSEA). Before anything else, BACI quantity outliers are fixed (`config.yaml` → `quantity_cleaning`: flows of at least 1 Mt priced below 0.2 × the tonne-weighted HS6 median of the other flows get q = value / median; 21 flows, 213.2 → 31.2 Mt). Missing BACI quantities are imputed with the median value per tonne of the same HS2 chapter. Electricity (HS 2716) and precious stones, precious metals and jewellery (HS 71, travel by air) are dropped (`config.yaml` → `not_seaborne`); kept: 10.20 billion t, 14.15 trillion USD. Pairs dropped as land trade: `config.yaml` → `land_pairs`. Exporters' trade is shared over regions with `weight_export`, importers' with `weight_import`. Pairs inside one region are dropped. **Not yet multiplied by the scale factor s** (the model does that).
 
 | Column | Unit | Meaning |
 |---|---|---|
@@ -235,7 +249,7 @@ Annual sea trade between region pairs by commodity class and energy flag, from B
 | `value_per_tonne_usd` | USD/t | V_k / d_k |
 
 ### `data/processed/demand_countries.csv` (Phase 3.1, made by `src/demand.py`)
-The same demand before summing over countries: 61,624 rows (o, d, class, energy, exporter, importer). Summed over `iso3_o` and `iso3_d` it gives `demand.csv`. Used to share cost changes out to countries (SPEC §4.6) and for the Europe–US sensitivity run (§4.8).
+The same demand before summing over countries: 61,585 rows (o, d, class, energy, exporter, importer). Summed over `iso3_o` and `iso3_d` it gives `demand.csv`. Used to share cost changes out to countries (SPEC §4.6) and for the Europe–US sensitivity run (§4.8).
 
 | Column | Unit | Meaning |
 |---|---|---|
@@ -245,21 +259,23 @@ The same demand before summing over countries: 61,624 rows (o, d, class, energy,
 | `value_usd` | USD/year | The same for value |
 
 ### `outputs/tables/baseline_fit.csv` (Phase 3, made by `src/model.py`)
-One row per chokepoint mapped to PortWatch: `passage` (searoute name), `kind` (capacitated / validation only / reporting only), `portid` (PortWatch id; several ids joined with `+` are summed, e.g. `sunda` = Sunda + Lombok `chokepoint19+chokepoint15`), `label` (name used in tables and figures: the PortWatch name, or `config.yaml` → `chokepoints.labels`), `observed_Mt` (PortWatch mean daily `capacity` 2019-01-01…2023-10-31 × 365, million t/year, summed over the ids), `modeled_Mt` (baseline LP flow, million t/year), `modeled_over_observed`, `capacity_Mt` (99th percentile of daily tonnes × 365; capacitated only), `utilisation` (modeled / capacity), `shadow_price_usd_per_t` (USD per extra tonne of annual capacity).
+One row per chokepoint mapped to PortWatch, then one row per passage group (`config.yaml` → `passage_groups`; `se_asian_straits` = Malacca + Sunda + Lombok, modeled = `malacca` + `sunda` flows): `passage` (searoute name or group name), `kind` (capacitated / validation only / reporting only / group), `portid` (PortWatch id; several ids joined with `+` are summed, e.g. `sunda` = Sunda + Lombok `chokepoint19+chokepoint15`), `label` (name used in tables and figures: the PortWatch name, or `config.yaml` → `chokepoints.labels`), `observed_Mt` (PortWatch mean daily `capacity` 2019-01-01…2023-10-31 × 365, million t/year, summed over the ids), `modeled_Mt` (baseline LP flow, million t/year), `modeled_over_observed`, `capacity_Mt` (99th percentile of daily tonnes × 365; capacitated only), `utilisation` (modeled / capacity), `shadow_price_usd_per_t` (USD per extra tonne of annual capacity).
 
 ### `outputs/tables/baseline_flows_by_class.csv` (Phase 3, SPEC §3.6, made by `src/model.py`)
-One row per chokepoint (same `passage` names): baseline LP tonnes per year through it, in million t, for `liquid_bulk`, `dry_bulk`, `general` and `total`; the same tonnes split by the energy flag (`energy`, `non_energy`); `energy_share` = energy / total.
+One row per chokepoint (same `passage` names), then one per pipeline capacity group (`pipeline_saudi_uae`, `pipeline_goreh_jask`, `pipeline_sumed`): baseline LP tonnes per year through it, in million t, for `liquid_bulk`, `dry_bulk`, `general` and `total`; the same tonnes split by the energy flag (`energy`, `non_energy`); `energy_share` = energy / total.
 
 ### `outputs/tables/baseline_costs_by_class.csv` (Phase 3, SPEC §3.6, made by `src/model.py`)
 One row (`group`) per class, then `total`, then `energy` and `non_energy` (the same tonnes split by the energy flag): `demand_Mt` (scaled demand, million t/year), `unserved_Mt`, `unserved_value_bn`, `shipper_cost_bn` (incl. tolls), `real_cost_bn` (excl. tolls; Panama friction included), `tolls_bn` (toll revenue, all canals), `lost_trade_bn` (penalty for unserved tonnes); money in billion USD/year.
 
 ### `outputs/tables/calibration.csv` (Phase 3, SPEC §3.4 and §3.7, made by `src/model.py`)
-One row. The only numbers fitted to data, both on the pre-crisis baseline (in-sample): `s` (scale factor), `modeled_Mt` and `observed_Mt` (unscaled modeled and observed tonnes through Malacca + Suez + Panama, no capacity limits), `panama_friction_usd_per_t` (f), `panama_flow_Mt` (baseline Panama flow with f) and `panama_target_Mt` (observed PortWatch Panama flow).
+One row. The only numbers fitted to data, both on the pre-crisis baseline (in-sample): `s` (scale factor), `modeled_Mt` and `observed_Mt` (unscaled modeled and observed tonnes through Malacca + Suez + Panama, no chokepoint capacity limits; pipeline capacities are kept, so s is found by fixed-point iteration), `panama_friction_usd_per_t` (f), `panama_flow_Mt` (baseline Panama flow with f) and `panama_target_Mt` (observed PortWatch Panama flow).
 
 ## 5. Phase 4 outputs (made by `src/scenarios.py` and `src/sensitivity.py`)
 
 Common definitions:
-- Observed level in a window = mean daily PortWatch tonnes × 365. Observed % change = window level / pre-crisis level (2019-01-01…2023-10-31) − 1. Modeled % change = scenario flow / baseline flow − 1.
+- Observed level in a window = mean daily PortWatch tonnes × 365. Observed % change = window level / reference level − 1, for two reference windows (`config.yaml` → `scenarios.reference_windows`): `pre_crisis` (2019-01-01…2023-10-31) and `jan_oct_2023` (2023-01-01…2023-10-31). Modeled % change = scenario flow / baseline flow − 1.
+- `cap_method`: `relative` (primary; capped capacity = modeled baseline flow × (1 + observed % change vs `pre_crisis`)) or `absolute` (robustness check; capped capacity = observed level in the window).
+- Passage groups (`se_asian_straits`) are rows like the passages: flows and observed tonnes are summed.
 - Money columns are changes against the baseline, in billion USD/year:
   - `d_total_bn`: LP objective = shipper cost + lost trade.
   - `d_shipper_bn`: including tolls.
@@ -271,12 +287,13 @@ Common definitions:
 
 | File | Rows | Columns |
 |---|---|---|
-| `validation_redsea.csv` (§4.1) | one per mapped passage | `passage`, `capped_at_observed` (True for Bab-el-Mandeb and Panama), `observed_pre_Mt`, `observed_window_Mt` (2024), `observed_change_pct`, `modeled_base_Mt`, `modeled_scenario_Mt`, `modeled_change_pct`, `modeled_energy_change_pct`, `modeled_non_energy_change_pct`, `error_pp` (modeled − observed % change, percentage points) |
-| `validation_2026.csv` (§4.2) | one per stage and passage | `stage` (`Hormuz`: 2026-03-02…07-19; `Hormuz + Bab-el-Mandeb`: 2026-07-20…11-29), then as above |
-| `validation_2026_costs.csv` (§4.2) | one per stage | money and unserved columns |
-| `closure_value.csv` (§4.3) | one per capacitated chokepoint | `scenario`, `rank` (1 = largest `d_total_bn`), money and unserved columns |
+| `validation_redsea.csv` (§4.1) | cap method × (mapped passage, then group) | `cap_method`, `passage`, `capped_at_observed` (True for Bab-el-Mandeb and Panama), `observed_window_Mt` (2024), `observed_pre_crisis_Mt`, `observed_change_vs_pre_crisis_pct`, `observed_jan_oct_2023_Mt`, `observed_change_vs_jan_oct_2023_pct`, `modeled_base_Mt`, `modeled_scenario_Mt`, `modeled_change_pct`, `modeled_energy_change_pct`, `modeled_non_energy_change_pct`, `error_vs_pre_crisis_pp` and `error_vs_jan_oct_2023_pp` (modeled − observed % change, percentage points) |
+| `validation_redsea_costs.csv` (§4.1) | one per cap method | `cap_method`, `scenario`, money and unserved columns |
+| `validation_2026.csv` (§4.2) | stage × cap method × passage | `stage` (`Hormuz`: 2026-03-02…07-19; `Hormuz + Bab-el-Mandeb`: 2026-07-20…11-29; Hormuz and Bab-el-Mandeb capped in both), then as above |
+| `validation_2026_costs.csv` (§4.2) | stage × cap method | `stage`, `cap_method`, money and unserved columns |
+| `closure_value.csv` (§4.3) | one per capacitated chokepoint | `scenario`, `rank` (1 = largest `d_total_bn`), money and unserved columns; decomposition of `d_social_bn` (bn USD/yr): `rerouting_bn` (real cost of the trade still served − its baseline real cost per tonne × tonnes still served), `lost_trade_value_bn` (penalty × extra unserved tonnes), `saved_shipping_bn` (baseline real cost of the tonnes no longer shipped, negative); the three add up to `d_social_bn`. Classification: `baseline_flow_Mt` (baseline tonnes through the closed chokepoint(s)), `still_served_Mt` (of those, tonnes still shipped), `avg_shadow_price_usd_per_t` (`d_total_bn` / `baseline_flow_Mt`), `rerouting_premium_usd_per_t` (extra shipper cost of all served trade / `still_served_Mt`; empty when nothing is still served), `penalty_usd_per_t` (tonne-weighted penalty of the trade through it), `classification` (`substitutable` if the average shadow price is closer, on a log scale, to the premium than to the penalty; otherwise `non-substitutable`) |
 | `combined_scenarios.csv` (§4.5) | Hormuz + Bab-el-Mandeb, Suez + Panama, Malacca alone | as `closure_value.csv` |
 | `value_curves.csv` (§4.4) | chokepoint × capacity share 1.0…0.0 | `chokepoint`, `capacity_share`, `capacity_Mt`, `flow_Mt`, `d_total_bn`, `shadow_price_usd_per_t` (slope of the curve), `unserved_Mt` |
 | `value_curves_steepness.csv` (§4.4) | one per chokepoint | `binds_from_share` (largest capacity share with a shadow price > 0), `price_at_80`, `price_at_50`, `price_at_20` (shadow price, USD/t, at 80/50/20% of capacity), `closure_d_total_bn` |
-| `incidence.csv` (§4.6) | scenario × country | `scenario` (closures and combined), `rank` (1 = largest cost / GDP), `iso3`, `country`, `central_asia`, `as_exporter_usd`, `as_importer_usd` (each pair's cost change shared 50/50, then by the country's BACI value share in the pair), `toll_loss_usd` (Suez → EGY, Panama → PAN), `total_usd`, `gdp_usd`, `cost_pct_gdp`. Summed over countries, `total_usd` = `d_social_bn` |
-| `sensitivity.csv` (§4.8) | base run, then one per variant | `variant`, `parameter`, `setting`; re-fitted `s` and `friction_usd_per_t`; `panama_flow_Mt`, `base_total_bn`, `base_real_bn`, `base_unserved_Mt` (baseline of the run); `binding_capacity` (capacitated chokepoints binding at baseline, `name:shadow price`), `n_size_rows_binding` and `size_price_median` (Panama ship-size rows); `closure_<chokepoint>_bn` (Δ total cost of closing it, bn USD/yr); `ranking`; `moved_Mt_unscaled` (Europe–US runs: tonnes moved off US_W, before s); `seconds`; `spearman_rho` (rank correlation of the closure values with the base run); `same_ranking` |
+| `incidence.csv` (§4.6) | scenario × country | `scenario` (closures and combined), `rank` (1 = largest cost / GDP), `iso3`, `country`, `as_exporter_usd`, `as_importer_usd` (each pair's cost change shared 50/50, then by the country's BACI value share in the pair), `toll_loss_usd` (Suez → EGY, Panama → PAN), `total_usd`, `gdp_usd`, `cost_pct_gdp`. Summed over countries, `total_usd` = `d_social_bn` |
+| `sensitivity.csv` (§4.8) | base run, then one per variant | `variant`, `parameter`, `setting`; re-fitted `s` and `friction_usd_per_t`; `panama_flow_Mt`, `base_total_bn`, `base_real_bn`, `base_unserved_Mt` (baseline of the run); `pipeline_flow_Mt` (baseline tonnes per pipeline capacity group, `group:Mt`); `binding_capacity` (capacity rows binding at baseline, chokepoints and pipeline groups, `name:shadow price`), `n_size_rows_binding` and `size_price_median` (Panama ship-size rows); `closure_<chokepoint>_bn` (Δ total cost of closing it, bn USD/yr); `lost_share_<chokepoint>` (value of lost trade / Δ social cost of that closure); `class_<chokepoint>` (`substitutable` / `non-substitutable`, as in `closure_value.csv`); `ranking`; `moved_Mt_unscaled` (Europe–US runs: tonnes moved off US_W, before s); `seconds`; `spearman_rho` (rank correlation of the closure values with the base run); `same_ranking` |

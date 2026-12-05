@@ -28,12 +28,14 @@ Route cost per tonne (SPEC §3.2, by class §3.6):
            + value_per_tonne[k] x holding_rate_per_day x sail_days[r]  holding (cargo's capital
                                                                        is tied up while at sea)
            + panama_friction f (only on routes through Panama, see below)
+           + pipeline tariff x number of pipelines on route r (bypass pipelines, liquid bulk only,
+                                                              see pipelines.py)
     P[k]   = lost_trade_factor x value_per_tonne[k]
 
 Tolls are transfers (human decision): they move money from shippers to Egypt
 and Panama but use up nothing. So we report, for every solution,
     (i)   shipper cost        = sum c x            (tolls included),
-    (ii)  real resource cost  = shipper cost - tolls,
+    (ii)  real resource cost  = shipper cost - tolls  (Panama friction and pipeline tariffs stay in),
     (iii) toll revenue by canal = toll x tonnes through the canal.
 
 Capacities and the scale factor (SPEC §3.4)
@@ -46,7 +48,14 @@ strait) measure different things, so all demand is multiplied by one factor s:
         / modeled tonnes through Malacca + Suez + Panama (no capacity limits).
 Without capacity limits the plan for demand s x d is exactly s times the plan
 for d (the ship-size rows grow with d too), so after scaling the modeled sum
-equals the observed sum exactly.
+equals the observed sum exactly. The bypass pipelines keep their physical
+capacity in this solve (it does not grow with s), so s is found by repeating
+    s <- s x observed / modeled(s)
+until it no longer changes (a few rounds).
+
+Bypass pipelines (SPEC §3.8): each capacity group (e.g. Saudi East-West + UAE
+Abu Dhabi) is one more "<=" row, written like a chokepoint row:
+    sum of x[k,r] over routes r that use the group  <=  Cap[group].
 
 Panama friction (in-sample calibration, SPEC §3.7)
 --------------------------------------------------
@@ -70,6 +79,8 @@ import pandas as pd
 import yaml
 from scipy import sparse
 from scipy.optimize import linprog
+
+import pipelines
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CLASSES = ["liquid_bulk", "dry_bulk", "general"]
@@ -136,30 +147,43 @@ def observed_annual(daily: pd.DataFrame, config: dict) -> pd.Series:
 class Network:
     """Everything the LP needs, apart from the capacities."""
     pairs: pd.DataFrame   # k: o, d, class, energy, tonnes, value_usd, value_per_tonne_usd, penalty, panama_share
-    paths: pd.DataFrame   # variable x[k,r]: k, o, d, class, energy, route_id, passages,
-                          #                  shipping, toll, holding, friction, cost
+    paths: pd.DataFrame   # variable x[k,r]: k, o, d, class, energy, route_id, passages, pipeline,
+                          #                  shipping, toll, holding, friction, pipeline_cost, cost
     crosses: pd.DataFrame  # 1 if path (column) crosses passage (row), else 0
     tolls: dict           # canal -> toll per tonne
     friction: float = 0.0  # Panama friction f, USD per tonne (calibrated, see calibrate())
 
 
-def route_costs(paths: pd.DataFrame, costs: dict, friction: float = 0.0) -> pd.DataFrame:
-    """Add the four parts of c[k,r] (USD per tonne) and their sum; shipping rate by class."""
+def total_cost(paths: pd.DataFrame) -> pd.Series:
+    """c[k,r] = shipping + tolls + holding + Panama friction + pipeline tariffs (USD per tonne)."""
+    return paths["shipping"] + paths["toll"] + paths["holding"] + paths["friction"] + paths["pipeline_cost"]
+
+
+def real_cost(paths: pd.DataFrame) -> pd.Series:
+    """The real resource part of c[k,r]: everything except the canal tolls (tolls are transfers)."""
+    return paths["cost"] - paths["toll"]
+
+
+def route_costs(paths: pd.DataFrame, config: dict, friction: float = 0.0) -> pd.DataFrame:
+    """Add the five parts of c[k,r] (USD per tonne) and their sum; shipping rate by class."""
+    costs = config["costs"]
     tolls = costs["toll_per_tonne"]
+    tariff = config["pipelines"]["tariff_usd_per_t"] if config.get("pipelines") else 0.0
     rate = paths["class"].map(costs["shipping_cost_per_tonne_nm"])
     paths = paths.assign(
         shipping=rate * paths["length_nm"],
         toll=[sum(tolls.get(p, 0.0) for p in ps) for ps in paths["passages"]],
         holding=paths["value_per_tonne_usd"] * costs["holding_rate_per_day"] * paths["sail_days"],
-        friction=[friction if "panama" in ps else 0.0 for ps in paths["passages"]])
-    return paths.assign(cost=paths["shipping"] + paths["toll"] + paths["holding"] + paths["friction"])
+        friction=[friction if "panama" in ps else 0.0 for ps in paths["passages"]],
+        pipeline_cost=[tariff * len(name.split("+")) if name else 0.0 for name in paths["pipeline"]])
+    return paths.assign(cost=total_cost(paths))
 
 
 def with_friction(network: Network, friction: float) -> Network:
     """The same network with Panama friction f (USD/t) on every route through Panama."""
     through = network.crosses.loc["panama"].to_numpy() if "panama" in network.crosses.index else 0.0
     paths = network.paths.assign(friction=friction * through)
-    paths["cost"] = paths["shipping"] + paths["toll"] + paths["holding"] + paths["friction"]
+    paths["cost"] = total_cost(paths)
     return Network(network.pairs, paths, network.crosses, network.tolls, friction)
 
 
@@ -177,8 +201,13 @@ def crossing_matrix(paths: pd.DataFrame) -> pd.DataFrame:
 
 
 def build_network(demand: pd.DataFrame, routes: pd.DataFrame, config: dict) -> Network:
-    """Join demand and routes, compute costs, penalties and the crossing matrix."""
+    """
+    Join demand and routes (sea routes and, if configured, pipeline routes), compute costs,
+    penalties and the crossing matrix. Pipeline routes are kept only for the classes allowed
+    to use pipelines (liquid bulk).
+    """
     costs = config["costs"]
+    routes = pipelines.with_pipeline_routes(routes, config)
     pairs = demand.reset_index(drop=True).copy()
     pairs["penalty"] = costs["lost_trade_factor"] * pairs["value_per_tonne_usd"]
     pairs["panama_share"] = pairs["class"].map(costs["panama_eligible_share"])
@@ -186,8 +215,11 @@ def build_network(demand: pd.DataFrame, routes: pd.DataFrame, config: dict) -> N
         raise RuntimeError("A commodity class has no parameters in config.yaml -> costs")
     pairs["k"] = pairs.index
     paths = routes.merge(pairs[["o", "d", "k", "class", "energy", "value_per_tonne_usd"]], on=["o", "d"])
+    if config.get("pipelines"):
+        allowed = paths["class"].isin(config["pipelines"]["classes"])
+        paths = paths[(paths["pipeline"] == "") | allowed]
     paths["passages"] = [tuple(s.split(";")) if s else () for s in paths["passages"]]
-    paths = route_costs(paths.sort_values(["k", "route_id"]).reset_index(drop=True), costs)
+    paths = route_costs(paths.sort_values(["k", "route_id"]).reset_index(drop=True), config)
     if set(pairs["k"]) - set(paths["k"]):
         raise RuntimeError("Some pairs with demand have no route")
     return Network(pairs, paths, crossing_matrix(paths), dict(costs["toll_per_tonne"]))
@@ -311,7 +343,7 @@ def cost_breakdown(network: Network, solution: Solution, recipients: dict) -> di
       shipper_cost   = sum c x                     (shipping + holding + tolls)
       toll_revenue   = toll[canal] x tonnes through the canal, per canal
       real_cost      = shipper_cost - all tolls    (tolls are transfers, not costs to the world;
-                                                    Panama friction is a real cost and stays in)
+                                                    Panama friction and pipeline tariffs stay in)
       friction       = Panama friction x tonnes through Panama (part of both costs above)
       lost_trade     = sum P u                     (penalty for unserved tonnes)
       total          = shipper_cost + lost_trade   (= the LP objective)
@@ -320,9 +352,10 @@ def cost_breakdown(network: Network, solution: Solution, recipients: dict) -> di
     tolls = {f"{canal} ({recipients.get(canal, '?')})": toll * solution.flows.get(canal, 0.0)
              for canal, toll in network.tolls.items()}
     return {"shipper_cost": float(paths["cost"] @ x),
-            "real_cost": float((paths["shipping"] + paths["holding"] + paths["friction"]) @ x),
+            "real_cost": float(real_cost(paths) @ x),
             "toll_revenue": tolls,
             "friction": float(paths["friction"] @ x),
+            "pipeline_cost": float(paths["pipeline_cost"] @ x),
             "lost_trade": float(network.pairs["penalty"] @ solution.u),
             "total": solution.objective}
 
@@ -332,7 +365,7 @@ def group_costs(paths: pd.DataFrame, pairs: pd.DataFrame) -> dict:
     return {"demand_Mt": pairs["tonnes"].sum() / 1e6, "unserved_Mt": pairs["u"].sum() / 1e6,
             "unserved_value_bn": (pairs["value_per_tonne_usd"] @ pairs["u"]) / 1e9,
             "shipper_cost_bn": (paths["cost"] @ paths["x"]) / 1e9,
-            "real_cost_bn": ((paths["shipping"] + paths["holding"] + paths["friction"]) @ paths["x"]) / 1e9,
+            "real_cost_bn": (real_cost(paths) @ paths["x"]) / 1e9,
             "tolls_bn": (paths["toll"] @ paths["x"]) / 1e9,
             "lost_trade_bn": (pairs["penalty"] @ pairs["u"]) / 1e9}
 
@@ -360,15 +393,30 @@ def unserved(network: Network, solution: Solution) -> dict:
             "energy_value_usd": float(network.pairs["value_per_tonne_usd"].to_numpy()[energy] @ solution.u[energy])}
 
 
-def scale_factor(network: Network, observed: pd.Series, chokepoints: list) -> tuple:
+def pipeline_limits(capacity: pd.Series) -> pd.Series:
+    """The capacities of the bypass pipelines (physical limits that stay in every solve)."""
+    return capacity[capacity.index.str.startswith(pipelines.PREFIX)]
+
+
+def scale_factor(network: Network, observed: pd.Series, chokepoints: list, fixed: pd.Series = None,
+                 rounds: int = 30) -> tuple:
     """
-    s = observed / modeled tonnes through `chokepoints`, both summed, with no
-    capacity limits (ship-size rows kept). Returns (s, modeled sum, observed sum).
+    s = observed / modeled tonnes through `chokepoints`, both summed, with no chokepoint
+    capacity limits (ship-size rows and the `fixed` pipeline capacities kept).
+    The pipelines do not grow with s, so s is found by repeating s <- s x observed / modeled(s).
+    Returns (s, modeled sum at s divided by s, observed sum).
     """
-    free = solve(network, pd.Series(dtype=float))
-    modeled = free.flows.reindex(chokepoints, fill_value=0.0).sum()
+    fixed = pd.Series(dtype=float) if fixed is None else fixed
     seen = observed.reindex(chokepoints).sum()
-    return seen / modeled, modeled, seen
+    s = 1.0
+    for _ in range(rounds):
+        free = solve(scaled(network, s), fixed)
+        modeled = free.flows.reindex(chokepoints, fill_value=0.0).sum()
+        new_s = s * seen / modeled
+        if abs(new_s - s) <= 1e-7 * s:
+            break
+        s = new_s
+    return s, modeled / s, seen
 
 
 def calibrated_at(network: Network, friction: float, capacity: pd.Series, observed: pd.Series,
@@ -378,7 +426,7 @@ def calibrated_at(network: Network, friction: float, capacity: pd.Series, observ
     Panama flow of the scaled network (with capacities). Returns a dict with both.
     """
     priced = with_friction(network, friction)
-    s, modeled, seen = scale_factor(priced, observed, config["scale"]["chokepoints"])
+    s, modeled, seen = scale_factor(priced, observed, config["scale"]["chokepoints"], pipeline_limits(capacity))
     flow = solve(scaled(priced, s), capacity).flows.get("panama", 0.0)
     return {"friction": friction, "s": s, "modeled": modeled, "observed": seen, "panama_flow": flow}
 
@@ -426,6 +474,8 @@ def baseline(config: dict, demand: pd.DataFrame = None, routes: pd.DataFrame = N
     daily = daily_tonnes_in_window(config)
     observed = observed_annual(daily, config)
     capacity = capacities(daily, config)
+    if config.get("pipelines"):
+        capacity = pd.concat([capacity, pipelines.capacity(config)])
     unscaled = build_network(demand, routes, config)
     if friction is None:
         calibration = calibrate(unscaled, capacity, observed, config)
@@ -456,7 +506,31 @@ def fit_table(solution: Solution, observed: pd.Series, config: dict) -> pd.DataF
     table["capacity_Mt"] = table["passage"].map(solution.capacity) / 1e6
     table["utilisation"] = table["modeled_Mt"] / table["capacity_Mt"]
     table["shadow_price_usd_per_t"] = table["passage"].map(solution.shadow_price)
-    return table
+    groups = [group_row(name, members, table) for name, members in (config.get("passage_groups") or {}).items()]
+    return pd.concat([table] + groups, ignore_index=True) if groups else table
+
+
+GROUP_LABELS = {"se_asian_straits": "Southeast Asian straits"}
+
+
+def group_row(name: str, members: list, table: pd.DataFrame) -> pd.DataFrame:
+    """One row for a group of passages (e.g. Southeast Asian straits): observed and modeled tonnes summed."""
+    rows = table[table["passage"].isin(members)]
+    observed, modeled = rows["observed_Mt"].sum(), rows["modeled_Mt"].sum()
+    return pd.DataFrame([{"passage": name, "kind": "group", "portid": "+".join(rows["portid"]),
+                          "label": GROUP_LABELS.get(name, name),
+                          "observed_Mt": observed, "modeled_Mt": modeled, "modeled_over_observed": modeled / observed}])
+
+
+def primary_rows(table: pd.DataFrame, config: dict) -> pd.DataFrame:
+    """The fit rows used first: groups replace their members (Malacca and Sunda -> Southeast Asian straits)."""
+    members = {p for group in (config.get("passage_groups") or {}).values() for p in group}
+    return table[~table["passage"].isin(members)]
+
+
+def individual_rows(table: pd.DataFrame) -> pd.DataFrame:
+    """The fit rows of single passages (no groups)."""
+    return table[table["kind"] != "group"]
 
 
 def class_table(solution: Solution, passages: list) -> pd.DataFrame:
@@ -545,24 +619,34 @@ def print_checkpoint(network: Network, solution: Solution, scale: dict, table: p
     print(f"Unserved: {lost['tonnes'] / 1e6:,.2f} Mt, value {lost['value_usd'] / 1e9:,.2f} bn USD "
           f"(energy {lost['energy_tonnes'] / 1e6:,.2f} Mt)")
     print_toll_check(money, observed, config)
+    flows = solution.flows
+    print("\nBypass pipelines (Mt/yr used / capacity):  " + ", ".join(
+        f"{g.replace(pipelines.PREFIX, '')} {flows.get(g, 0.0) / 1e6:,.1f} / {solution.capacity[g] / 1e6:,.1f}"
+        for g in pipeline_limits(solution.capacity).index)
+        + f"   (tariffs {money['pipeline_cost'] / 1e9:,.2f} bn USD/yr)")
     binding = solution.shadow_price[solution.shadow_price > 1e-9]
     print(f"\nBinding capacity constraints: "
           + (", ".join(f"{p} ({v:,.2f} USD/t)" for p, v in binding.items()) if len(binding) else "none"))
     print_panama_size(network, solution)
     print("\nModeled vs observed (pre-crisis mean x 365), million tonnes per year:")
     print(table.drop(columns=["portid", "label"]).round(2).to_string(index=False))
-    r = correlations(table)
-    print(f"Correlation over {len(table)} chokepoints: Pearson r = {r['pearson']:.3f}, "
-          f"Spearman rho = {r['spearman']:.3f}")
+    primary, single = primary_rows(table, config), individual_rows(table)
+    r, r1 = correlations(primary), correlations(single)
+    print(f"Correlation, primary ({len(primary)} rows, Southeast Asian straits combined): Pearson r = "
+          f"{r['pearson']:.3f}, Spearman rho = {r['spearman']:.3f};  individual straits ({len(single)} rows): "
+          f"Pearson r = {r1['pearson']:.3f}, Spearman rho = {r1['spearman']:.3f}")
     print("\nModeled flows by class, and energy (all HS 27) vs non-energy (Mt/yr):")
-    print(class_table(solution, list(table["passage"])).round(2).to_string(index=False))
+    print(class_table(solution, list(single["passage"])).round(2).to_string(index=False))
     print("\nCosts by class, total, and by energy / non-energy (bn USD/yr, Mt/yr):")
     print(costs_by_class(network, solution).round(2).to_string())
     print(f"\nSolve time (HiGHS): {solution.seconds * 1000:,.0f} ms")
 
 
 def plot_fit(table: pd.DataFrame, path: Path) -> None:
-    """Scatter of modeled vs observed tonnes with the line modeled = observed."""
+    """
+    Scatter of modeled vs observed tonnes with the line modeled = observed. `table` holds the
+    primary rows (Southeast Asian straits as one point; the single straits are in the CSV).
+    """
     import plotting as pl  # imported here so tests and the app do not need matplotlib
 
     fig, ax = pl.style(7.2, 7.2)
@@ -576,7 +660,7 @@ def plot_fit(table: pd.DataFrame, path: Path) -> None:
                edgecolor="white", linewidth=2, zorder=4, label="Capacitated in the LP")
     ax.scatter(table.loc[~capped, "observed_Mt"], table.loc[~capped, "modeled_Mt"], s=90,
                facecolor="white", edgecolor=pl.BLUE, linewidth=2, zorder=3,
-               label="No capacity (validation / reporting only)")
+               label="No capacity (validation / reporting only) or group")
     ax.set_xlim(0, top)
     ax.set_ylim(0, top)
     ax.set_aspect("equal")
@@ -605,14 +689,15 @@ def main() -> None:
     table = fit_table(solution, observed, config)
     tables = PROJECT_ROOT / "outputs" / "tables"
     table.to_csv(tables / "baseline_fit.csv", index=False)
-    class_table(solution, list(table["passage"])).to_csv(tables / "baseline_flows_by_class.csv", index=False)
+    passages = list(individual_rows(table)["passage"]) + list(pipeline_limits(capacity).index)
+    class_table(solution, passages).to_csv(tables / "baseline_flows_by_class.csv", index=False)
     costs_by_class(network, solution).to_csv(tables / "baseline_costs_by_class.csv", index_label="group")
     pd.DataFrame([{"s": scale["s"], "modeled_Mt": scale["modeled"] / 1e6, "observed_Mt": scale["observed"] / 1e6,
                    "panama_friction_usd_per_t": scale["friction"], "panama_flow_Mt": scale["panama_flow"] / 1e6,
                    "panama_target_Mt": scale["target"] / 1e6}]).to_csv(tables / "calibration.csv", index=False)
     print_checkpoint(network, solution, scale, table, observed, config)
     figure = PROJECT_ROOT / "outputs" / "figures" / "baseline_fit.png"
-    plot_fit(table, figure)
+    plot_fit(primary_rows(table, config), figure)
     print(f"\nWrote outputs/tables/baseline_fit.csv, baseline_flows_by_class.csv, "
           f"baseline_costs_by_class.csv, calibration.csv and {figure}")
 

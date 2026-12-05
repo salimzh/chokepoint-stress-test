@@ -138,10 +138,14 @@ commodity_classes:
     - "7204"     # ferrous waste and scrap
     - "281820"   # aluminium oxide (alumina)
   # general: everything else
-# Products that are not cargo: dropped from sea demand. ASSUMPTION (accepted by the human after
-# Checkpoint 3, 2026-12-05): electricity (HS 2716) moves by cable; BACI gives it no quantity, so the
-# imputation would invent 46 Mt of "liquid bulk".
-not_seaborne: ["2716"]
+# Products that are not sea cargo: dropped from sea demand.
+#   2716 electricity: ASSUMPTION (accepted by the human after Checkpoint 3, 2026-12-05): moves by cable; BACI
+#        gives it no quantity, so the imputation would invent 46 Mt of "liquid bulk".
+#   71   pearls, precious stones, precious metals (gold 7108), jewellery: source: human decision after
+#        Checkpoint 4 (2026-12-05): they travel by air. 0.58 Mt but 0.735 tn USD (4.9% of the kept value);
+#        e.g. Kyrgyzstan -> Switzerland gold at 14 million USD/t. Other high-value goods also travel by air
+#        and stay in the model (limitation, SPEC §8).
+not_seaborne: ["2716", "71"]
 # Energy, for REPORTING only (ships and costs use the physical classes above). source: human decision
 # after Checkpoint 3 (2026-12-05): energy = all HS 27 except electricity (dropped above), including coal
 # and petroleum coke, whatever their physical class.
@@ -267,15 +271,19 @@ costs:
     #   -> 0.00198 per nm. (A 19.5 USD/t C3 bid was dropped: its date could not be confirmed.)
     #   Mean of the C5 midpoint 0.00239 and C3 0.00198 = 0.0022.
     dry_bulk: 0.0022
-    # Liquid bulk. VLCC Ras Tanura -> Ningbo (TD3C route, 5,844 nm): 20.91 USD/t on 21 Jun 2023 "having surged
-    #   90% since the start of June" (S&P Global Platts, 22 Jun 2023; search summary) -> about 11.0 USD/t at the
-    #   start of June (= 20.91 / 1.9). Read on the page: Argus Tanker Freight, 25 Oct 2023, Mideast Gulf-East
-    #   (Ras Tanura-Ningbo) 270kt WS 54.00 = 14.22 USD/t (inside the range).
-    #   Range 11.0-20.9 USD/t -> 0.00188-0.00358 per nm; midpoint 0.0027.
-    liquid_bulk: 0.0027
-    # General / containerised. Drewry World Container Index Shanghai -> Rotterdam (10,514 nm, via Suez):
-    #   1,027 USD per 40ft (5 Oct 2023) to 1,171 USD per 40ft (30 Nov 2023), both before the Red Sea crisis
-    #   (search summaries of AJOT pages). Tonnes per 40ft = 2 TEU x 9.83 t per loaded TEU (Eurostat, EU27 2023,
+    # Liquid bulk. VLCC Middle East Gulf -> China (TD3C, Ras Tanura -> Ningbo, 5,844 nm), S&P Global Platts,
+    #   22 Jun 2023 (verified on the page by the human after Checkpoint 4): 20.91 USD/t on 21 Jun 2023, near a
+    #   peak; five-year average 11.74 USD/t (same article). source: human decision after Checkpoint 4: central
+    #   value = the five-year average 11.74 USD/t -> 0.00201 per nm; upper bound 20.91 USD/t -> 0.00358 per nm.
+    #   Lower bound about 11.0 USD/t at the start of June 2023 (20.91 / 1.9, the article says rates "surged 90%
+    #   since the start of June") -> 0.00188 per nm. Read on the page: Argus Tanker Freight, 25 Oct 2023,
+    #   Ras Tanura-Ningbo 270kt WS 54.00 = 14.22 USD/t (inside the range).
+    liquid_bulk: 0.00201
+    # General / containerised. Drewry World Container Index, the SINGLE ROUTE Shanghai -> Rotterdam (10,514 nm,
+    #   via Suez), not the composite index: 1,027 USD per 40ft (5 Oct 2023) to 1,171 USD per 40ft (30 Nov 2023),
+    #   both before the Red Sea crisis (AJOT pages; verified on the page by the human after Checkpoint 4, where
+    #   the composite reads 1,389.5 and 1,382 USD per 40ft; the composite mixes 8 routes, so it is not divided
+    #   by one route's length). Tonnes per 40ft = 2 TEU x 9.83 t per loaded TEU (Eurostat, EU27 2023,
     #   read from the API: 772.4 Mt of goods in large containers, table mar_mg_am_cwhc, / 78.59 M loaded TEU =
     #   96.68 M total - 18.09 M empty, table mar_mg_am_cvh) = 19.66 t -> 52.2-59.6 USD/t; minus the Suez toll
     #   (6.79 USD/t, added separately by the model) = 45.4-52.8 USD/t -> 0.00432-0.00502 per nm; midpoint 0.0047.
@@ -283,7 +291,7 @@ costs:
   # Low and high ends of the ranges above, for the 4.8 sensitivity analysis (same sources).
   shipping_cost_range_per_tonne_nm:
     dry_bulk: [0.00198, 0.00272]
-    liquid_bulk: [0.00188, 0.00358]
+    liquid_bulk: [0.00188, 0.00358]   # 11.0 and 20.91 USD/t on 5,844 nm
     general: [0.00432, 0.00502]
   # Canal tolls per tonne of CARGO = official toll revenue / official cargo tonnage (one average per canal;
   # real tolls differ by ship type). Both read on the source pages (docs/parameters.md). Note: the canal
@@ -322,6 +330,43 @@ costs:
   lost_trade_factor: 0.5             # ASSUMPTION: SPEC.md §3.2 default (penalty per unserved tonne = factor x value per tonne)
 
 # -----------------------------------------------------------------------------
+# Bypass pipelines (SPEC §3.8; human decision after Checkpoint 4, 2026-12-05). Liquid bulk only.
+# A pipeline links two regions; a route may combine sea legs (candidate routes of routes.csv) with
+# one pipeline or a chain of pipelines (exit of one = entry of the next). A route that uses a pipeline
+# never crosses the chokepoint the pipeline bypasses. Each capacity group has one capacity row in the LP.
+# -----------------------------------------------------------------------------
+pipelines:
+  # source: US EIA, "World Oil Transit Chokepoints", last updated 3 Mar 2026,
+  #   https://www.eia.gov/international/analysis/special-topics/World_Oil_Transit_Chokepoints (read on the page):
+  #   "Saudi Aramco's East-West crude oil pipeline and the UAE's Abu Dhabi pipeline together could provide about
+  #   4.7 million b/d of capacity to bypass the strait"; Goreh-Jask: "effective capacity remains around 0.3
+  #   million b/d"; SUMED "transports crude oil north through Egypt between the ports of Ain Sukhna and Sidi
+  #   Kerir" and "has a capacity of 2.5 million b/d".
+  # These are capacities, not spare capacity: part is used in normal times. Saudi exports from Red Sea ports
+  #   and UAE exports from Fujairah are already in the baseline (split weights put them in REDSEA and OMAN),
+  #   so the model's bypass room is an upper bound (documented; sensitivity: capacity x0.5).
+  links:
+    eastwest:   {from: GULF,   to: REDSEA, group: saudi_uae, bypasses: [ormuz]}  # Saudi East-West to Yanbu (Red Sea)
+    abu_dhabi:  {from: GULF,   to: OMAN,   group: saudi_uae, bypasses: [ormuz]}  # UAE Abu Dhabi pipeline to Fujairah
+    goreh_jask: {from: GULF,   to: OMAN,   group: goreh_jask, bypasses: [ormuz]} # Iran Goreh-Jask (Gulf of Oman)
+    sumed:      {from: REDSEA, to: MED_E,  group: sumed, bypasses: [suez]}        # Ain Sukhna -> Sidi Kerir, northbound only
+  capacity_million_bpd:
+    saudi_uae: 4.7    # source: EIA (above), East-West + Abu Dhabi combined
+    goreh_jask: 0.3   # source: EIA (above), "effective capacity"
+    sumed: 2.5        # source: EIA (above)
+  # source: OPEC Secretariat, "Conversion Factors (volume to mass and vice versa)", Joint APEC-JODI Workshop on
+  #   Oil and Gas Statistics, Tokyo, June 2019, slide 4 (read on the page): crude oil standard factor, metric
+  #   tonne = 7.33 barrels (slide 5: Brent 7.52, Dubai 7.20).
+  #   https://www.jodidata.org/_resources/files/events/joint-apec-jodi-training-workshop-on-oil-and-gas-statistics/04.-conversion-factors-volume-to-mass-and-vice-versa.pdf
+  barrels_per_tonne: 7.33
+  # ASSUMPTION (human decision: tariffs are ASSUMPTION with sensitivity x0.5 / x1.5): USD per tonne for each
+  #   pipeline used, covering the tariff and the extra port handling (unloading and reloading). About 0.68 USD
+  #   per barrel. Counted as a real resource cost (not a transfer).
+  tariff_usd_per_t: 5.0
+  max_chain: 2         # ASSUMPTION: at most two pipelines in a row (East-West then SUMED)
+  classes: [liquid_bulk]  # source: human decision after Checkpoint 4 ("liquid bulk only")
+
+# -----------------------------------------------------------------------------
 # Phase 3.4 — chokepoint capacities and the demand scale factor s
 # -----------------------------------------------------------------------------
 capacity:
@@ -356,16 +401,31 @@ scenarios:
     window: ["2024-01-01", "2024-12-31"]  # source: SPEC §4.1 ("observed 2024 average")
     capped_at_observed: [babalmandab, panama]  # source: SPEC §4.1 (Bab-el-Mandeb) + human decision after
                                  # Checkpoint 3 (2026-12-05): Panama too (2023-24 drought)
-    compare: [suez, babalmandab, south_africa, panama]  # source: SPEC §4.1 (Suez, Bab-el-Mandeb, Cape) + Panama
+    # source: SPEC §4.1 (Suez, Bab-el-Mandeb, Cape) + Panama + the Southeast Asian straits (human decision
+    # after Checkpoint 4: Malacca + Sunda + Lombok combined is the primary comparison)
+    compare: [suez, babalmandab, south_africa, panama, se_asian_straits]
   validation_2026:               # SPEC §4.2
     stages:
       - name: Hormuz
         window: ["2026-03-02", "2026-07-19"]  # source: SPEC §4.2 (after 2026-03-02); ends the day before stage 2
-        capped_at_observed: [ormuz]           # source: SPEC §4.2
+        # source: SPEC §4.2 (Hormuz) + human decision after Checkpoint 4 (2026-12-05): Bab-el-Mandeb too, at its
+        # observed level in the same window (replicate actual conditions)
+        capped_at_observed: [ormuz, babalmandab]
       - name: Hormuz + Bab-el-Mandeb
         window: ["2026-07-20", "2026-11-29"]  # source: SPEC §4.2 (after 2026-07-20); ends at portwatch.data_as_of
         capped_at_observed: [ormuz, babalmandab]  # source: SPEC §4.2
-    compare: [ormuz, babalmandab, suez, south_africa, malacca]  # ASSUMPTION: the chokepoints these closures move most
+    compare: [ormuz, babalmandab, suez, south_africa, se_asian_straits]  # ASSUMPTION: the chokepoints these closures move most
+  # How a capped chokepoint's capacity is set (human decision after Checkpoint 4, 2026-12-05):
+  #   relative (primary):    Cap = modeled baseline flow x (1 + observed % change vs the cap reference window)
+  #   absolute (robustness): Cap = observed level in the window
+  cap_methods: [relative, absolute]
+  # Observed changes are reported against two reference windows (human decision after Checkpoint 4), to
+  # separate trade growth from rerouting. The first is also the reference of the relative caps (ASSUMPTION:
+  # the same window as the baseline calibration).
+  reference_windows:
+    pre_crisis: ["2019-01-01", "2023-10-31"]  # source: SPEC §3.4
+    jan_oct_2023: ["2023-01-01", "2023-10-31"]  # source: human decision ("the last pre-crisis months")
+  cap_reference: pre_crisis
   value_curve_steps: [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.0]  # source: SPEC §4.4 (100% to 0% in 10% steps of Cap)
   combined:                      # source: SPEC §4.5 (each list is closed together: capacity 0)
     Hormuz + Bab-el-Mandeb: [ormuz, babalmandab]
@@ -374,13 +434,29 @@ scenarios:
 
 incidence:                       # SPEC §4.6
   exporter_share: 0.5            # ASSUMPTION: SPEC §4.6 default (exporter / importer split of each pair's cost change 50/50)
-  central_asia: [KAZ, KGZ, TJK, TKM, UZB]  # source: SPEC §4.6 ("show Central Asia separately"); the five former Soviet republics
+  # source: SPEC §4.6 ("show Central Asia separately"). NOT reported for now (human decision after Checkpoint 4,
+  # 2026-12-05): their results depend on a single Black Sea gateway; alternative land gateways come in a later phase.
+  central_asia: [KAZ, KGZ, TJK, TKM, UZB]
   # Toll revenue is a transfer: when a closure changes Suez or Panama toll revenue, that change is a gain or loss
   # of the canal's country (costs.toll_recipient). source: human decision at Checkpoint 2 (tolls are transfers).
   toll_country: {suez: EGY, panama: PAN}  # source: costs.toll_recipient (Egypt, Panama) as ISO3 codes
 
+# Groups of passages reported together (human decision after Checkpoint 4): flows and observed tonnes are
+# summed. Malacca + Sunda + Lombok = "Southeast Asian straits" (primary); individual straits are secondary.
+passage_groups:
+  se_asian_straits: [malacca, sunda]   # sunda = PortWatch Sunda + Lombok
+
+# Closure classification (SPEC §4.3, human decision after Checkpoint 4). For a closed chokepoint c:
+#   average shadow price  = (change in total cost) / (baseline tonnes through c)
+#                           (= the area under its shadow-price curve per tonne of capacity removed)
+#   rerouting premium     = extra shipper cost of the trade still served / tonnes of c's trade still served
+#   penalty               = tonne-weighted lost-trade penalty of the trade through c at baseline
+# c is "substitutable" when the average shadow price is closer to the rerouting premium than to the penalty
+# (on a log scale), "non-substitutable" otherwise. ASSUMPTION: this operational rule.
+
 sensitivity:                     # SPEC §4.8
   factor: 0.5                    # source: SPEC §4.8 (vary by +-50%)
+  lost_trade_factors: [0.25, 0.75, 1.0]  # source: SPEC §4.8 (+-50% of 0.5) + human decision after Checkpoint 4 (1.0)
   # Capacity percentile 99 x (1 -+ 0.5) = 49.5 and 148.5; a percentile cannot exceed 100, so the high run uses
   # the maximum (100). ASSUMPTION: SPEC does not say how to apply +-50% to a percentile.
   percentile_cap: 100

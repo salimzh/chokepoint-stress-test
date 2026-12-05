@@ -1,7 +1,8 @@
 """
 Tests of the LP (SPEC.md §3.5), run on the real project data in data/processed/.
 
-Tests 1-5 are SPEC §3.5; the others check SPEC §3.3 (tolls), §3.6 (ship size) and §3.7 (friction).
+Tests 1-5 are SPEC §3.5; the others check SPEC §3.3 (tolls), §3.6 (ship size), §3.7 (friction)
+and §3.8 (bypass pipelines).
 
 Run from the project folder:   python -m pytest tests -v
 """
@@ -136,3 +137,23 @@ def test_panama_friction_calibration(baseline):
              for f in (0.0, network.friction / 2, network.friction, 2 * network.friction, 4 * network.friction)]
     for lower_f, higher_f in zip(flows, flows[1:]):
         assert higher_f <= lower_f * (1 + RELATIVE_TOLERANCE)
+
+
+def test_bypass_pipelines(baseline):
+    """
+    SPEC §3.8: only liquid bulk uses pipeline routes, no pipeline route crosses the chokepoint
+    its pipeline bypasses, and pipeline flows stay within capacity (also with Hormuz and Suez closed).
+    """
+    config, network, capacity = baseline
+    on_pipeline = network.paths["pipeline"] != ""
+    assert on_pipeline.any()
+    assert set(network.paths.loc[on_pipeline, "class"]) <= set(config["pipelines"]["classes"])
+    links = config["pipelines"]["links"]
+    for name, passages in zip(network.paths.loc[on_pipeline, "pipeline"], network.paths.loc[on_pipeline, "passages"]):
+        bypassed = {p for link in name.split("+") for p in links[link]["bypasses"]}
+        assert not bypassed & set(passages), name
+    closed = capacity.copy()
+    closed[["ormuz", "suez"]] = 0.0
+    for solution in (model.solve(network, capacity), model.solve(network, closed)):
+        for group in model.pipeline_limits(capacity).index:
+            assert solution.flows.get(group, 0.0) <= capacity[group] * (1 + RELATIVE_TOLERANCE) + 1e-3
