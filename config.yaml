@@ -103,10 +103,16 @@ land_pairs:
   # Himalayan border, port-to-port bulk trade (e.g. Indian iron ore to China, 2024: 35 Mt).
   sea_exceptions: [[IND, CHN], [CHN, PAK]]
   # rule 4: both countries in continental Europe. ASSUMPTION (human decision after Checkpoint 4b, 2026-12-05):
-  #   trade among Moldova, Ukraine, Belarus, the Western Balkans, Switzerland, Norway and the EU members is
+  #   trade among Moldova, Belarus, the Western Balkans, Switzerland, Norway and the EU members is
   #   land trade. Western Balkans = Albania, Bosnia and Herzegovina, Montenegro, North Macedonia, Serbia
   #   (BACI has no separate code for Kosovo). The EU members are the list of rule 2.
-  continental_europe: [MDA, UKR, BLR, ALB, BIH, MNE, MKD, SRB, CHE, NOR]
+  #   Ukraine was removed (human decision after the Checkpoint 4b follow-ups, 2026-12-06): its trade with
+  #   non-neighbouring EU countries is mainly seaborne via the Black Sea and the Bosporus; its trade with
+  #   neighbours is already dropped by rule 1 (land border).
+  #   Norway is kept for now (same decision). Check asked for by the human: Norway -> Poland in BACI 2024 is
+  #   13.36 Mt, of which HS 2709 crude oil 10.43 Mt (78%), HS 2517 stone 1.57 Mt (12%) and HS 2711 gas only
+  #   0.20 Mt (1.5%). It is NOT mainly pipeline gas (Baltic Pipe); reported to the human, rule kept until decided.
+  continental_europe: [MDA, BLR, ALB, BIH, MNE, MKD, SRB, CHE, NOR]
 
 # -----------------------------------------------------------------------------
 # Phase 3.6 — commodity classes (SPEC.md §3.6; human decision after Checkpoint 3, 2026-12-05)
@@ -500,9 +506,14 @@ passage_groups:
 classification:
   rule: lost_trade_share
   threshold: 0.5          # source: human decision after Checkpoint 4b ("lost trade > 50% of the closure cost")
+  # A result is flagged "borderline" in every table when its index is within +-borderline_band of the
+  # threshold (0.45 to 0.55), because a small change in the inputs could flip its class.
+  borderline_band: 0.05   # source: human decision after the Checkpoint 4b follow-ups ("within 5 percentage points")
 
 sensitivity:                     # SPEC §4.8
   factor: 0.5                    # source: SPEC §4.8 (vary by +-50%)
+  # Every freight rate (shipping_cost_per_tonne_nm of each class) is also run at x0.5 and x1.5 of its central
+  # value, in addition to the sourced [low, high] range. source: human decision after the Checkpoint 4b follow-ups
   lost_trade_factors: [0.25, 0.75, 1.0]  # source: SPEC §4.8 (+-50% of 0.5) + human decision after Checkpoint 4 (1.0)
   # Capacity percentile 99 x (1 -+ 0.5) = 49.5 and 148.5; a percentile cannot exceed 100, so the high run uses
   # the maximum (100). ASSUMPTION: SPEC does not say how to apply +-50% to a percentile.

@@ -112,7 +112,7 @@ s and f are the only numbers fitted to data, and both are fitted to the pre-cris
 | quantity_cleaning.min_tonnes | 1,000,000 | t per flow | — | — | — | **ASSUMPTION** |
 | not_seaborne | ["2716", "71"] (electricity; precious stones, metals, jewellery) | HS code | HS 71: 0.58 Mt but 0.735 tn USD of kept demand (4.9% of value) | human decision after Checkpoint 3 (2716) and Checkpoint 4 (71: travels by air) | — | **ASSUMPTION** (2716, accepted) / human decision (71) |
 | energy_reporting | ["27"] | HS prefix | — | human decision after Checkpoint 3 | — | human decision |
-| land_pairs.continental_europe | MDA, UKR, BLR, ALB, BIH, MNE, MKD, SRB, CHE, NOR (+ the EU members of land_pairs.eu) | ISO3 | removes 466 more sea country pairs: 114.3 Mt, 221.5 bn USD (BACI, before s), e.g. NOR → POL 13.4 Mt, UKR → ESP 12.8 Mt; kept demand 10.09 bn t, 13.93 tn USD | human decision after Checkpoint 4b (the Western Balkans list is ours; BACI has no Kosovo code) | — | **ASSUMPTION** (human decision) |
+| land_pairs.continental_europe | MDA, BLR, ALB, BIH, MNE, MKD, SRB, CHE, NOR (+ the EU members of land_pairs.eu) | ISO3 | removes 408 more sea country pairs: 63.7 Mt, 182.6 bn USD (BACI, before s), e.g. NOR → POL 13.4 Mt, NOR → ITA 5.4 Mt; kept demand 10.14 bn t, 13.96 tn USD. Ukraine removed from the list after the Checkpoint 4b follow-ups (58 pairs, 50.6 Mt back in the model, e.g. UKR → ESP 12.8 Mt). Norway kept for now: NOR → POL is 78% crude oil (HS 2709, 10.43 Mt) and only 1.5% gas (HS 2711, 0.20 Mt) in BACI 2024 — not mainly Baltic Pipe gas; reported to the human | human decision after Checkpoint 4b; Ukraine removed and Norway kept by human decision after the Checkpoint 4b follow-ups (the Western Balkans list is ours; BACI has no Kosovo code) | — | **ASSUMPTION** (human decision) |
 | commodity_classes, dry-bulk refinements | 13 HS codes (see `config.yaml`) | — | — | — | — | **ASSUMPTION** |
 | Country split weights (USA, CAN, RUS, CHN, IND, MEX, SAU, ARE, FRA) | `data/processed/country_to_region.csv` | share of the country's port tonnes | 2024 port export / import tonnes | [IMF PortWatch, Daily Ports Data](https://portwatch.imf.org/) | 2024 (annual) | page (API) |
 
@@ -125,13 +125,14 @@ s and f are the only numbers fitted to data, and both are fitted to the pre-cris
 | scenarios.reference_windows | 2019-01-01 to 2023-10-31; 2023-01-01 to 2023-10-31 | dates | — | SPEC §3.4; human decision after Checkpoint 4 | — | SPEC / human decision |
 | scenarios.cap_reference | pre_crisis (2019-01 to 2023-10) | — | — | same window as the calibration | — | **ASSUMPTION** |
 | classification.threshold | 0.5 | substitutability index | index = net lost trade / Δ social cost; non-substitutable if > 0.5 | human decision after Checkpoint 4b ("lost trade > 50% of the closure cost") | — | human decision |
-| net lost trade (in the index) | value of lost trade − saved shipping | — | keeps the index between 0 and 1 | ours | — | **ASSUMPTION** |
+| net lost trade (in the index) | value of lost trade − saved shipping | — | keeps the index between 0 and 1; formula in [model.md](model.md) | ours; approved by the human after the Checkpoint 4b follow-ups | — | **ASSUMPTION** (approved) |
+| classification.borderline_band | 0.05 | index (5 percentage points) | flag `borderline` when 0.45 ≤ index ≤ 0.55 | human decision after the Checkpoint 4b follow-ups | — | human decision |
 | log rule (robustness note only) | log-distance of the average shadow price to the rerouting premium vs the penalty | — | — | Checkpoint 4b rule, kept as `classification_log_rule` | — | **ASSUMPTION** |
 | scenarios.auto_cap.threshold_pct | 20 | % change vs cap reference | — | human decision after Checkpoint 4b | — | human decision |
 | scenarios.auto_cap.never_capped | Suez, Cape of Good Hope, Southeast Asian straits (Malacca, Sunda) | — | — | human decision after Checkpoint 4b ("the ones being compared") | — | human decision |
 | incidence.provisional | KAZ, KGZ, TJK, TKM, UZB, ARM | ISO3 | — | human decision after Checkpoint 4b (until Phase 4c is done) | — | human decision |
 | sensitivity.lost_trade_factors | 0.25, 0.75, 1.0 | — | — | SPEC §4.8 (±50%) + human decision after Checkpoint 4 (1.0) | — | SPEC / human decision |
-| sensitivity.factor | 0.5 | ± share | — | SPEC.md §4.8 | — | SPEC |
+| sensitivity.factor | 0.5 | ± share | also applied to each class's freight rate (×0.5 / ×1.5 of the central value), in addition to the sourced [low, high] range | SPEC.md §4.8; per-class freight runs by human decision after the Checkpoint 4b follow-ups | — | SPEC / human decision |
 | sensitivity.percentile_cap | 100 | percentile | 99 × 1.5 = 148.5 is not a percentile | — | — | **ASSUMPTION** |
 | validation_2026.compare | Hormuz, Bab-el-Mandeb, Suez, Cape, Southeast Asian straits | — | — | — | — | **ASSUMPTION** |
 

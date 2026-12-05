@@ -163,6 +163,9 @@ Map searoute passage names → PortWatch chokepoint IDs in `config.yaml` (docume
   - Added by human decision at Checkpoint 2: `land_pairs` = country pairs that share a land border (CEPII Gravity `contig` = 1), intra-EU pairs and intra-EAEU pairs (RUS, KAZ, BLR, KGZ, ARM). Applied at country level, before the region weights. Report the share of BACI tonnes and value removed by each rule.
   - Added by human decision after the demand summary: `land_pairs.sea_exceptions` keeps IND–CHN and CHN–PAK (both directions; Himalayan border, port-to-port bulk trade). Split countries use EXPORT weights for their exports and IMPORT weights for their imports (see 2.2).
   - Added by human decision after Checkpoint 4b (2026-12-05), **continental Europe** (`land_pairs.continental_europe`, `ASSUMPTION`): trade among Moldova, Ukraine, Belarus, the Western Balkans (Albania, Bosnia and Herzegovina, Montenegro, North Macedonia, Serbia; BACI has no separate Kosovo code), Switzerland, Norway and the EU members is land trade and is dropped. Report its effect (tonnes removed, largest pairs).
+  - Changed by human decision after the Checkpoint 4b follow-ups (2026-12-06):
+    - **Ukraine is removed** from the continental-Europe list. Its trade with non-neighbouring EU countries is mainly seaborne via the Black Sea and the Bosporus; its trade with neighbours is already dropped by the land-border rule.
+    - **Norway is kept for now.** Check asked for by the human: if Norway → Poland is mainly HS 2711 (pipeline gas via Baltic Pipe), keep the rule; otherwise report it. Result (BACI 2024): Norway → Poland is 13.36 Mt, of which HS 2709 crude oil 10.43 Mt (78%) and HS 2711 only 0.20 Mt (1.5%), so it is not mainly pipeline gas. Reported at Checkpoint 4c; the rule stays until the human decides.
 - Missing `q`: impute with median value-per-tonne of the same HS2 chapter; report the share imputed.
 - Report % of world tonnes and value kept in the model.
 - Added by human decision after Checkpoint 3 (2026-12-05), **quantity outliers** (`config.yaml → quantity_cleaning`): a BACI flow with reported q ≥ 1 Mt (`ASSUMPTION`) whose unit value is below 0.2 × the tonne-weighted median unit value of the other flows of the same HS6 product gets q = value / that median. Applied before the imputation. The human suggested the band 0.2×–5×; only the lower side is applied, and only to flows ≥ 1 Mt, because the literal two-sided rule on all flows cuts real cheap bulk (e.g. Guinea → China bauxite) and inflates valuable goods in mixed HS6 codes (documented in `config.yaml`). Report the flows changed and the effect on demand.
@@ -296,6 +299,8 @@ For each capacitated chokepoint: capacity = 0 → Δ total cost (USD), unserved 
     - So rerouting cost + net lost trade = Δ social cost, and the index stays between 0 and 1 (`ASSUMPTION`: netting the saved shipping cost out of the lost trade).
   - A scenario is **non-substitutable** when the index > 0.5 (lost trade > 50% of the closure cost), substitutable otherwise.
   - The log rule above is kept only as a robustness note (column `classification_log_rule`).
+  - Approved after the Checkpoint 4b follow-ups (2026-12-06): the netting of saved shipping, the clipping of the index to [0, 1] (an error if it is outside [−0.01, 1.01]; empty when Δ social cost < 1 million USD), and reporting the index for validations and value-curve steps. The netting formula is written out in `docs/model.md`.
+  - Added by human decision after the Checkpoint 4b follow-ups (2026-12-06): a result is flagged **borderline** in every table (column `borderline`) when its index is within 5 percentage points of the 0.5 threshold (0.45 ≤ index ≤ 0.55; `config.yaml → classification.borderline_band`).
 
 ### 4.4 Value curves
 For each chokepoint: capacity from 100% to 0% in 10% steps → total cost. Plot all curves → `outputs/figures/value_curves.png`. The slope of each curve = shadow price; report where curves become steep.
@@ -309,6 +314,7 @@ Allocate each pair's Δcost to exporter and importer countries in proportion to 
 - Added by human decision after Checkpoint 4b (2026-12-05):
   - **Armenia** is treated like Central Asia in Phase 4c: an inland node INL_ARM with gateways via Georgia's Black Sea ports and via Iran.
   - `incidence.csv` keeps the rows of the Central Asian countries and Armenia, with a column `provisional` = True until Phase 4c is done (`config.yaml → incidence.provisional`).
+- Added by human decision after the Checkpoint 4b follow-ups (2026-12-06): after Phase 4c is approved, `provisional` is set to False and the column is kept.
 
 ### 4.7 Extension (ask the human first) — Middle Corridor
 Add a non-sea route CN_E/CN_N → BLACK/EU via Kazakhstan and the Caspian with capacity and cost per tonne from config (the human will provide sourced numbers). Measure how much it reduces costs under each closure.
@@ -323,6 +329,7 @@ Vary shipping cost, holding rate, lost-trade factor and capacity percentile by �
   - **Lost-trade factor:** 0.25, 0.75 and 1.0 (base 0.5). This replaces the lost-trade ×0.5 / ×1.5 runs; 0.25 and 0.75 are the same values.
   - **Pipeline tariff** (§3.8): ×0.5 / ×1.5.
   - Every run reports the classification of §4.3 (substitutable / non-substitutable) and the lost-trade share of each closure value. After Checkpoint 4b: the substitutability index and its class (index > 0.5), plus the class of the log rule as a robustness note.
+- Added by human decision after the Checkpoint 4b follow-ups (2026-12-06): **every freight rate** (`shipping_cost_per_tonne_nm` of each class) is also run at ×0.5 and ×1.5 of its central value, in addition to the sourced [low, high] range. Every run also reports the `borderline` flag of each closure.
 - Added in Phase 4b, listed at Checkpoint 4b for approval: **pipeline capacity ×0.5** (EIA capacity is not spare capacity, §3.8) and **no pipelines** (capacity 0, the Checkpoint 4 model).
 
 ### ✅ Checkpoint 4
@@ -331,6 +338,7 @@ All figures/tables saved; `outputs/results_summary.md` with the key numbers and 
 ### ✅ Checkpoint 4b (human decision after Checkpoint 4, 2026-12-05)
 Re-run Phase 4 with the changes marked "after Checkpoint 4" (§3.2, §3.6, §3.8, §4.1–§4.3, §4.6, §4.8, §8). Same outputs, and the same `results_summary.md` rules.
 - After Checkpoint 4b (human decision, 2026-12-05): apply the changes marked "after Checkpoint 4b" (§3.1, §3.2, §3.8, §4.2, §4.3, §4.6, §4.8, §8) and re-run Phase 4 before Phase 4c.
+- After the Checkpoint 4b follow-ups (human decision, 2026-12-06): apply the changes marked "after the Checkpoint 4b follow-ups" (§3.1, §4.3, §4.8, §8) and re-run Phase 4 before Phase 4c. When Phase 4c is approved, set `provisional` = False and keep the column (§4.6).
 
 ---
 
@@ -368,4 +376,4 @@ App runs locally; screenshot saved to `outputs/figures/app.png`.
     - **Bypass pipelines** (§3.8): (i) EIA capacities are total, not spare; part is already used by exports that the baseline ships from REDSEA and OMAN; (ii) pipelines link regions, so any liquid bulk of region GULF can use them (in reality only some exporters' crude oil reaches them; the class `liquid_bulk` also includes LNG and LPG); (iii) the tariff is an `ASSUMPTION`. After Checkpoint 4b, only crude oil (HS 2709) may use them, but still the crude of any GULF exporter.
   - Added by human decision after Checkpoint 4b (2026-12-05):
     - **Fixed bilateral demand (no supplier switching):** each exporter–importer pair keeps its tonnes, so an importer cannot replace Gulf oil with Atlantic or US oil when Hormuz is closed. The human's view is that this is the main reason the model underestimates the rise at the Cape of Good Hope and misses the Southeast Asian straits in the 2026 validation. A later phase will address it.
-    - **Continental Europe as land trade** (§3.1): part of this trade is seaborne in reality, e.g. Ukrainian grain to Spain and Italy through the Bosporus, or Norwegian exports to Poland across the Baltic.
+    - **Continental Europe as land trade** (§3.1): part of this trade is seaborne in reality, e.g. Norwegian exports to Poland across the Baltic. After the Checkpoint 4b follow-ups (2026-12-06), Ukraine is no longer in the list; Norway → Poland turned out to be mostly crude oil (78% of tonnes, BACI 2024), which goes by tanker.

@@ -17,7 +17,7 @@ one swap of two neighbours gives rho = 1 - 6 x 2 / (7 x 48) = 0.964.
 
 Variants (factor = config sensitivity.factor = 0.5, i.e. x0.5 and x1.5):
     shipping cost, all classes            x0.5 / x1.5
-    shipping cost, one class at a time    low / high end of the documented range
+    shipping cost, one class at a time    low / high end of the documented range, and x0.5 / x1.5
     holding rate                          x0.5 / x1.5
     lost-trade factor                     0.25 / 0.75 / 1.0 (base 0.5)
     capacity percentile                   99 x 0.5 = 49.5 / 99 x 1.5, capped at 100
@@ -29,8 +29,8 @@ Variants (factor = config sensitivity.factor = 0.5, i.e. x0.5 and x1.5):
     Europe-US trade off the US West Coast moved to US_E / US_G,
         once with f re-fitted and once with f kept at the base value.
 Every run also records each chokepoint's substitutability index (net lost trade / change in
-social cost) and class (non-substitutable if the index > 0.5; SPEC §4.3), and the class of the
-Checkpoint 4b log rule as a robustness note.
+social cost), its class (non-substitutable if the index > 0.5; SPEC §4.3), whether it is
+borderline (index 0.45 to 0.55), and the class of the Checkpoint 4b log rule as a robustness note.
 
 Run from the project folder:   python src/sensitivity.py
 """
@@ -100,11 +100,17 @@ def multiplier_variants(config: dict) -> list:
 
 
 def class_variants(config: dict) -> list:
-    """Per class: shipping cost at the low / high end of its range; Panama share x0.5 / x1.5."""
+    """
+    Per class: shipping cost at the low / high end of its sourced range, and at x0.5 / x1.5 of its
+    central value (SPEC §4.8, human decision after the Checkpoint 4b follow-ups); Panama share x0.5 / x1.5.
+    """
     costs, f = config["costs"], config["sensitivity"]["factor"]
     runs = []
     for g in model.CLASSES:
-        for end, value in zip(("low", "high"), costs["shipping_cost_range_per_tonne_nm"][g]):
+        central = costs["shipping_cost_per_tonne_nm"][g]
+        settings = list(zip(("low", "high"), costs["shipping_cost_range_per_tonne_nm"][g]))
+        settings += [(f"x{mult:g}", central * mult) for mult in (1 - f, 1 + f)]
+        for end, value in settings:
             runs.append(variant(f"shipping cost {g} {end}", f"shipping_cost_per_tonne_nm.{g}", f"{value:g}",
                                 changed(config, ["costs", "shipping_cost_per_tonne_nm", g], value)))
     for g in model.CLASSES:
@@ -193,7 +199,8 @@ def describe(base, base_money, calibration, closures: pd.DataFrame) -> dict:
             **{f"closure_{c}_bn": v for c, v in values.items()},
             **{f"index_{c}": closures.loc[c, "substitutability_index"] for c in values.index},
             **{f"class_{c}": closures.loc[c, "classification"] for c in values.index},
-            **{f"class_log_{c}": closures.loc[c, "classification_log_rule"] for c in values.index},
+            **{f"borderline_{c}": closures.loc[c, "borderline"] for c in values.index},
+            **{f"class_log_{c}":closures.loc[c, "classification_log_rule"] for c in values.index},
             "ranking": " > ".join(scenarios.label_of({}, c) for c in ranking.index)}
 
 
@@ -243,12 +250,15 @@ def print_report(table: pd.DataFrame) -> None:
         print(f"    {r.variant:42s} rho {r.spearman_rho:.3f}: {r.ranking}")
     chokepoints = [c.replace("index_", "") for c in table.columns if c.startswith("index_")]
     print("\nSubstitutability index of each closure (net lost trade / change in social cost) and class "
-          "(S = substitutable, N = non-substitutable: index > 0.5):")
+          "(S = substitutable, N = non-substitutable: index > 0.5; * = borderline, index 0.45 to 0.55):")
     view = table[["variant"]].copy()
     for c in chokepoints:
-        view[c] = [f"{'S' if k == 'substitutable' else 'N'} {100 * share:3.0f}%"
-                   for k, share in zip(table[f"class_{c}"], table[f"index_{c}"])]
+        view[c] = [f"{'S' if k == 'substitutable' else 'N'} {100 * share:3.0f}%{'*' if flag else ' '}"
+                   for k, share, flag in zip(table[f"class_{c}"], table[f"index_{c}"], table[f"borderline_{c}"])]
     print(view.to_string(index=False))
+    flagged = [(r["variant"], c) for _, r in table.iterrows() for c in chokepoints if r[f"borderline_{c}"]]
+    print(f"Borderline closures: {len(flagged)} of {len(table) * len(chokepoints)}"
+          + (": " + "; ".join(f"{v} / {c}" for v, c in flagged) if flagged else ""))
     differ = [(r["variant"], c) for _, r in table.iterrows() for c in chokepoints
               if r[f"class_{c}"] != r[f"class_log_{c}"]]
     print(f"Robustness note - the Checkpoint 4b log rule gives a different class in {len(differ)} of "

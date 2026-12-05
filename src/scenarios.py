@@ -9,7 +9,8 @@ changes only chokepoint capacities. The LP then finds the cheapest new plan.
                         with their levels after 2026-07-20 (and the Bosporus, by the rule below)
     closure value (4.3) one capacitated chokepoint at a time set to 0, split into
                         rerouting cost and net lost trade; substitutability index =
-                        net lost trade / change in social cost; non-substitutable if > 0.5
+                        net lost trade / change in social cost; non-substitutable if > 0.5,
+                        "borderline" if between 0.45 and 0.55
     value curves (4.4)  one chokepoint's capacity from 100% to 0% in 10% steps
     combined (4.5)      several chokepoints closed together
     incidence (4.6)     each pair's cost change shared out to its countries
@@ -214,6 +215,8 @@ def parts(network, base, scenario, config: dict) -> dict:
     Substitutability index = net lost trade / d_social = 1 - (a) / d_social:
       0 = the whole cost is rerouting (fully substitutable), 1 = the whole cost is lost trade.
     The scenario is "non-substitutable" when the index > config classification.threshold (0.5).
+    It is "borderline" when the index is within config classification.borderline_band (0.05 = 5
+    percentage points) of the threshold, i.e. between 0.45 and 0.55.
     """
     real = model.real_cost(network.paths).to_numpy()
     served_b, served_s = per_pair(network, base.x), per_pair(network, scenario.x)
@@ -223,9 +226,11 @@ def parts(network, base, scenario, config: dict) -> dict:
     lost = (network.pairs["penalty"].to_numpy() @ (scenario.u - base.u)) / 1e9
     saved = -(unit_real * (served_b - served_s)).sum() / 1e9
     index = substitutability_index(rerouting, lost + saved)
+    rule = config["classification"]
     return {"rerouting_bn": rerouting, "lost_trade_value_bn": lost, "saved_shipping_bn": saved,
             "net_lost_trade_bn": lost + saved, "substitutability_index": index,
-            "classification": classify(index, config["classification"]["threshold"])}
+            "classification": classify(index, rule["threshold"]),
+            "borderline": is_borderline(index, rule["threshold"], rule["borderline_band"])}
 
 
 def substitutability_index(rerouting_bn: float, net_lost_bn: float) -> float:
@@ -249,6 +254,11 @@ def classify(index: float, threshold: float) -> str:
     if not np.isfinite(index):
         return "n/a"
     return "non-substitutable" if index > threshold else "substitutable"
+
+
+def is_borderline(index: float, threshold: float, band: float) -> bool:
+    """True when the lost-trade share is within +-band of the threshold (e.g. 0.45 to 0.55): the class could flip."""
+    return bool(np.isfinite(index) and abs(index - threshold) <= band + 1e-9)
 
 
 def decomposition(network, base, scenario, closed: list, d_total_bn: float, config: dict) -> dict:
@@ -320,7 +330,8 @@ def value_curves(network, capacity, base, base_money, chokepoints: list, steps: 
                          "d_total_bn": (solution.objective - base_money["total"]) / 1e9,
                          "shadow_price_usd_per_t": solution.shadow_price[chokepoint],
                          "unserved_Mt": solution.u.sum() / 1e6,
-                         "substitutability_index": split["substitutability_index"]})
+                         "substitutability_index": split["substitutability_index"],
+                         "borderline": split["borderline"]})
     return pd.DataFrame(rows)
 
 
@@ -596,7 +607,7 @@ def main() -> None:
     closure.to_csv(TABLES / "closure_value.csv", index=False)
     columns = ["scenario", "rank", "d_total_bn", "d_social_bn", "rerouting_bn", "lost_trade_value_bn",
                "saved_shipping_bn", "net_lost_trade_bn", "substitutability_index", "classification",
-               "unserved_Mt", "baseline_flow_Mt", "still_served_Mt", "avg_shadow_price_usd_per_t",
+               "borderline", "unserved_Mt", "baseline_flow_Mt", "still_served_Mt", "avg_shadow_price_usd_per_t",
                "rerouting_premium_usd_per_t", "penalty_usd_per_t", "classification_log_rule"]
     show("4.3 Closure value (capacity 0, one at a time), ranked by change in total cost; "
          "d_social = rerouting + net lost trade; index = net lost trade / d_social:", closure[columns])
