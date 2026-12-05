@@ -223,14 +223,21 @@ Candidate sea routes for every ordered pair of the 28 regions (756 pairs, 2,266 
 Region port CARIB (Colón) was moved from SPEC's 9.36 N, 79.90 W to 9.50 N, 79.95 W: the original point snapped to a network node inside the Panama Canal (see `regions.yaml`).
 
 ### `data/processed/demand.csv` (Phase 3.1, made by `src/demand.py`)
-Annual sea trade between region pairs, from BACI 2024 (HS22 V202601). 752 region pairs (4 of the 756 have no trade: CN_E↔CN_N, OMAN↔REDSEA). Missing BACI quantities are imputed with the median value per tonne of the same HS2 chapter. Pairs dropped as land trade: `config.yaml` → `land_pairs`. Exporters' trade is shared over regions with `weight_export`, importers' with `weight_import`. Pairs inside one region are dropped. **Not yet multiplied by the scale factor s** (the model does that).
+Annual sea trade between region pairs by commodity class, from BACI 2024 (HS22 V202601). One row per (o, d, class): 2,250 rows over 752 region pairs (4 of the 756 have no trade: CN_E↔CN_N, OMAN↔REDSEA; a few pairs lack one class). Missing BACI quantities are imputed with the median value per tonne of the same HS2 chapter. Electricity (HS 2716, `config.yaml` → `not_seaborne`) is dropped. Pairs dropped as land trade: `config.yaml` → `land_pairs`. Exporters' trade is shared over regions with `weight_export`, importers' with `weight_import`. Pairs inside one region are dropped. **Not yet multiplied by the scale factor s** (the model does that).
 
 | Column | Unit | Meaning |
 |---|---|---|
 | `o`, `d` | | Origin and destination region |
+| `class` | | `liquid_bulk`, `dry_bulk` or `general` (SPEC §3.6): longest matching HS prefix in `config.yaml` → `commodity_classes`; no match = `general` |
 | `tonnes` | metric tons/year | d_k, BACI tonnes (imputed q included) |
 | `value_usd` | USD/year | V_k, BACI value (FOB) |
 | `value_per_tonne_usd` | USD/t | V_k / d_k |
 
 ### `outputs/tables/baseline_fit.csv` (Phase 3, made by `src/model.py`)
-One row per chokepoint mapped to PortWatch: `passage` (searoute name), `kind` (capacitated / validation only / reporting only), `portid`, `portname`, `observed_Mt` (PortWatch mean daily `capacity` 2019-01-01…2023-10-31 × 365, million t/year), `modeled_Mt` (baseline LP flow, million t/year), `modeled_over_observed`, `capacity_Mt` (99th percentile of daily tonnes × 365; capacitated only), `utilisation` (modeled / capacity), `shadow_price_usd_per_t` (USD per extra tonne of annual capacity).
+One row per chokepoint mapped to PortWatch: `passage` (searoute name), `kind` (capacitated / validation only / reporting only), `portid` (PortWatch id; several ids joined with `+` are summed, e.g. `sunda` = Sunda + Lombok `chokepoint19+chokepoint15`), `label` (name used in tables and figures: the PortWatch name, or `config.yaml` → `chokepoints.labels`), `observed_Mt` (PortWatch mean daily `capacity` 2019-01-01…2023-10-31 × 365, million t/year, summed over the ids), `modeled_Mt` (baseline LP flow, million t/year), `modeled_over_observed`, `capacity_Mt` (99th percentile of daily tonnes × 365; capacitated only), `utilisation` (modeled / capacity), `shadow_price_usd_per_t` (USD per extra tonne of annual capacity).
+
+### `outputs/tables/baseline_flows_by_class.csv` (Phase 3, SPEC §3.6, made by `src/model.py`)
+One row per chokepoint (same `passage` names): baseline LP tonnes per year through it, in million t, for `liquid_bulk`, `dry_bulk`, `general` and `total`; `liquid_share` = liquid_bulk / total (energy share).
+
+### `outputs/tables/baseline_costs_by_class.csv` (Phase 3, SPEC §3.6, made by `src/model.py`)
+One row per class plus `total`: `demand_Mt` (scaled demand, million t/year), `unserved_Mt`, `shipper_cost_bn` (incl. tolls), `real_cost_bn` (excl. tolls), `tolls_bn` (toll revenue, all canals), `lost_trade_bn` (penalty for unserved tonnes); costs in billion USD/year.

@@ -1,6 +1,6 @@
 """
 Demand: how many tonnes (and dollars) of goods travel by sea between each
-pair of regions in one year (SPEC.md §3.1).
+pair of regions in one year, by commodity class (SPEC.md §3.1 and §3.6).
 
 Steps
 -----
@@ -13,22 +13,29 @@ Steps
    code, e.g. 27 = mineral fuels, 85 = electrical machinery.)
    Example: a flow of 1,000,000 USD in a chapter whose median is 2,000 USD/t
    gets q = 1,000,000 / 2,000 = 500 tonnes.
-3. Add up all products: one row per country pair (exporter a, importer b).
-4. Land rules (config.yaml -> land_pairs). Drop a pair if
+3. Commodity classes (config.yaml -> commodity_classes). Every product goes
+   to the class whose code list contains the LONGEST beginning of its code:
+       270900 crude oil  -> "27"   -> liquid_bulk
+       270112 coal       -> "2701" -> dry_bulk   (4 digits beat 2)
+       847130 laptops    -> no list -> general
+   Products that are not cargo (config.yaml -> not_seaborne, electricity) are dropped.
+4. Add up all products: one row per (exporter a, importer b, class g).
+5. Land rules (config.yaml -> land_pairs). Drop a country pair if
      - the two countries share a land border (CEPII Gravity contig = 1), or
      - both are in the EU, or
      - both are in the Eurasian Economic Union (EAEU).
    Trade of these pairs goes mostly by road, rail or pipeline.
    A few neighbours trade port-to-port by sea (land_pairs.sea_exceptions,
    e.g. India - China across the Himalayas); they are kept.
-5. Countries -> regions, with the weights of country_to_region.csv. The
+6. Countries -> regions, with the weights of country_to_region.csv. The
    exporter's trade leaves from its regions with EXPORT weights we, the
    importer's arrives in its regions with IMPORT weights wi:
-       tonnes(r, s) = sum over country pairs (a, b) of  tonnes(a, b) x we(a, r) x wi(b, s)
+       tonnes(r, s, g) = sum over country pairs (a, b) of  tonnes(a, b, g) x we(a, r) x wi(b, s)
    Most countries have one region with weight 1; split countries have several
    regions whose weights add up to 1, so no tonne is lost or created.
-6. Drop pairs inside one region (r = s): no long sea voyage, no chokepoint.
-7. Write data/processed/demand.csv:  o, d, tonnes, value_usd, value_per_tonne_usd
+7. Drop pairs inside one region (r = s): no long sea voyage, no chokepoint.
+8. Write data/processed/demand.csv:
+       o, d, class, tonnes, value_usd, value_per_tonne_usd
 
 Run from the project folder:   python src/demand.py
 """
@@ -45,6 +52,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 RULES = {"contiguous": "land border (Gravity contig = 1)",
          "intra_eu": "both in the EU",
          "intra_eaeu": "both in the EAEU"}
+GENERAL = "general"
 
 
 # ---------------------------------------------------------------------------
@@ -89,12 +97,39 @@ def impute_missing_tonnes(trade: pd.DataFrame) -> tuple:
 
 
 # ---------------------------------------------------------------------------
-# Step 3: country pairs
+# Step 3: commodity classes
+# ---------------------------------------------------------------------------
+def class_of(product: str, classes: dict) -> str:
+    """The class whose list holds the longest beginning of `product`; 'general' if none."""
+    best, best_length = GENERAL, 0
+    for name, prefixes in classes.items():
+        for prefix in prefixes:
+            if product.startswith(prefix) and len(prefix) > best_length:
+                best, best_length = name, len(prefix)
+    return best
+
+
+def add_classes(trade: pd.DataFrame, classes: dict) -> pd.DataFrame:
+    """Column `class` for every flow (each distinct product is classified once)."""
+    lookup = {k: class_of(k, classes) for k in trade["k"].unique()}
+    return trade.assign(**{"class": trade["k"].map(lookup)})
+
+
+def is_not_seaborne(trade: pd.DataFrame, prefixes: list) -> pd.Series:
+    """True for flows of products that are not cargo (e.g. electricity)."""
+    hit = pd.Series(False, index=trade.index)
+    for prefix in prefixes:
+        hit |= trade["k"].str.startswith(prefix)
+    return hit
+
+
+# ---------------------------------------------------------------------------
+# Step 4: country pairs
 # ---------------------------------------------------------------------------
 def country_pairs(trade: pd.DataFrame, codes: pd.DataFrame) -> pd.DataFrame:
-    """Sum all products: one row per (exporter, importer) with ISO3 codes."""
+    """Sum all products: one row per (exporter, importer, class) with ISO3 codes."""
     trade = trade.assign(tonnes_imputed=trade["tonnes"].where(trade["imputed"], 0.0))
-    pairs = (trade.groupby(["i", "j"])[["usd", "tonnes", "tonnes_imputed"]].sum()
+    pairs = (trade.groupby(["i", "j", "class"])[["usd", "tonnes", "tonnes_imputed"]].sum()
              .reset_index().rename(columns={"usd": "value_usd"}))
     iso3 = codes.set_index("country_code")["country_iso3"]
     pairs["iso3_o"], pairs["iso3_d"] = pairs["i"].map(iso3), pairs["j"].map(iso3)
@@ -104,7 +139,7 @@ def country_pairs(trade: pd.DataFrame, codes: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
-# Step 4: land rules
+# Step 5: land rules
 # ---------------------------------------------------------------------------
 def land_borders(contig: pd.DataFrame, sea_exceptions: list) -> set:
     """
@@ -134,20 +169,21 @@ def flag_land_pairs(pairs: pd.DataFrame, contig: pd.DataFrame, land: dict) -> pd
     return flagged
 
 
-def land_rule_table(pairs: pd.DataFrame) -> pd.DataFrame:
+def land_rule_table(pairs: pd.DataFrame, world_t: float, world_v: float) -> pd.DataFrame:
     """
     Share of world tonnes and value removed, per rule.
       'alone'     = everything the rule matches (overlaps counted in each rule),
       'only this' = matched by this rule and by no other rule.
     The last row 'any rule' is what is really removed (no double counting).
+    `pairs` counts country pairs (all classes together).
     """
-    world_t, world_v = pairs["tonnes"].sum(), pairs["value_usd"].sum()
     others = {rule: pairs[[r for r in RULES if r != rule]].any(axis=1) for rule in RULES}
     rows = []
     for rule, text in list(RULES.items()) + [("land", "any rule (removed)")]:
         hit = pairs[rule]
         only = hit & ~others[rule] if rule in RULES else hit
-        rows.append({"rule": text, "pairs": int(hit.sum()),
+        rows.append({"rule": text,
+                     "pairs": len(pairs.loc[hit, ["iso3_o", "iso3_d"]].drop_duplicates()),
                      "tonnes_%": 100 * pairs.loc[hit, "tonnes"].sum() / world_t,
                      "value_%": 100 * pairs.loc[hit, "value_usd"].sum() / world_v,
                      "only_this_tonnes_%": 100 * pairs.loc[only, "tonnes"].sum() / world_t,
@@ -156,7 +192,7 @@ def land_rule_table(pairs: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
-# Steps 5-6: regions
+# Steps 6-7: regions
 # ---------------------------------------------------------------------------
 def to_region_pairs(pairs: pd.DataFrame, mapping: pd.DataFrame) -> pd.DataFrame:
     """
@@ -177,11 +213,19 @@ def to_region_pairs(pairs: pd.DataFrame, mapping: pd.DataFrame) -> pd.DataFrame:
 
 
 def demand_table(shared: pd.DataFrame) -> pd.DataFrame:
-    """Sum over country pairs: one row per region pair (o, d), o != d."""
+    """Sum over country pairs: one row per region pair and class (o, d, class), o != d."""
     between = shared[shared["o"] != shared["d"]]
-    demand = between.groupby(["o", "d"])[["tonnes", "value_usd"]].sum().reset_index()
+    demand = between.groupby(["o", "d", "class"])[["tonnes", "value_usd"]].sum().reset_index()
     demand["value_per_tonne_usd"] = demand["value_usd"] / demand["tonnes"]
     return demand
+
+
+def pair_totals(demand: pd.DataFrame) -> pd.DataFrame:
+    """All classes together: one row per region pair, in Mt, bn USD and USD/t."""
+    pairs = demand.groupby(["o", "d"])[["tonnes", "value_usd"]].sum().reset_index()
+    return pd.DataFrame({"o": pairs["o"], "d": pairs["d"], "Mt": pairs["tonnes"] / 1e6,
+                         "bn_usd": pairs["value_usd"] / 1e9,
+                         "usd_per_t": pairs["value_usd"] / pairs["tonnes"]})
 
 
 # ---------------------------------------------------------------------------
@@ -206,34 +250,55 @@ def print_imputation(trade: pd.DataFrame, median: pd.Series) -> None:
     print(by_chapter.nlargest(6, "tonnes_mt").round(1).to_string().replace("\n", "\n    "))
 
 
-def print_land_rules(pairs: pd.DataFrame) -> None:
-    """Per-rule shares and the largest removed pairs."""
+def print_land_rules(pairs: pd.DataFrame, world_t: float, world_v: float) -> None:
+    """Per-rule shares and the largest removed pairs (all classes together)."""
     print("\nLand rules (share of world BACI tonnes and value):")
-    print(land_rule_table(pairs).round(2).to_string(index=False))
-    kept = pairs[pairs["sea_exception"]]
+    print(land_rule_table(pairs, world_t, world_v).round(2).to_string(index=False))
+    by_pair = pairs.groupby(["iso3_o", "iso3_d"]).agg(
+        tonnes=("tonnes", "sum"), value_usd=("value_usd", "sum"), sea_exception=("sea_exception", "any"),
+        **{rule: (rule, "any") for rule in list(RULES) + ["land"]}).reset_index()
+    kept = by_pair[by_pair["sea_exception"]]
     print(f"  Sea exceptions KEPT although neighbours: "
           + ", ".join(f"{r.iso3_o}->{r.iso3_d} {r.tonnes / 1e6:.1f} Mt" for r in kept.itertuples())
-          + f"  (total {pct(kept['tonnes'].sum(), pairs['tonnes'].sum())} of tonnes, "
-          f"{pct(kept['value_usd'].sum(), pairs['value_usd'].sum())} of value)")
-    removed = pairs[pairs["land"]].nlargest(12, "tonnes")
+          + f"  (total {pct(kept['tonnes'].sum(), world_t)} of tonnes, "
+          f"{pct(kept['value_usd'].sum(), world_v)} of value)")
     print("\n  Largest removed pairs (exporter -> importer):")
-    for r in removed.itertuples():
+    for r in by_pair[by_pair["land"]].nlargest(12, "tonnes").itertuples():
         rules = ", ".join(rule for rule in RULES if getattr(r, rule))
         print(f"    {r.iso3_o} -> {r.iso3_d}: {r.tonnes / 1e6:6.1f} Mt, "
               f"{r.value_usd / 1e9:6.1f} bn USD  ({rules})")
 
 
-def print_summary(trade: pd.DataFrame, median: pd.Series, pairs: pd.DataFrame,
-                  shared: pd.DataFrame, demand: pd.DataFrame) -> None:
-    """Demand summary of SPEC §3.1 (shown to the human before the LP is built)."""
-    world_t, world_v = trade["tonnes"].sum(), trade["usd"].sum()
+def print_classes(trade: pd.DataFrame, demand: pd.DataFrame) -> None:
+    """World and kept tonnes and value per class."""
+    world = trade.groupby("class")[["tonnes", "usd"]].sum()
+    kept = demand.groupby("class")[["tonnes", "value_usd"]].sum()
+    table = pd.DataFrame({
+        "world_bn_t": world["tonnes"] / 1e9, "kept_bn_t": kept["tonnes"] / 1e9,
+        "kept_%_of_class_t": 100 * kept["tonnes"] / world["tonnes"],
+        "kept_tn_usd": kept["value_usd"] / 1e12,
+        "kept_usd_per_t": kept["value_usd"] / kept["tonnes"],
+        "share_of_kept_t_%": 100 * kept["tonnes"] / kept["tonnes"].sum()})
+    print("\nBy commodity class (world = all BACI flows of seaborne products):")
+    print(table.round(2).to_string())
+
+
+def print_summary(trade: pd.DataFrame, dropped: pd.DataFrame, median: pd.Series,
+                  pairs: pd.DataFrame, shared: pd.DataFrame, demand: pd.DataFrame) -> None:
+    """Demand summary of SPEC §3.1 / §3.6."""
+    world_t = trade["tonnes"].sum() + dropped["tonnes"].sum()
+    world_v = trade["usd"].sum() + dropped["usd"].sum()
     print("=" * 70)
-    print("DEMAND SUMMARY (SPEC 3.1)")
+    print("DEMAND SUMMARY (SPEC 3.1, 3.6)")
     print("=" * 70)
     print(f"World trade (BACI, all flows, imputed q included): {world_t / 1e9:.2f} billion t, "
-          f"{world_v / 1e12:.2f} trillion USD, {len(trade):,} flows, {len(pairs):,} country pairs")
-    print_imputation(trade, median)
-    print_land_rules(pairs)
+          f"{world_v / 1e12:.2f} trillion USD, {len(trade) + len(dropped):,} flows")
+    print_imputation(pd.concat([trade, dropped]), median)
+    print(f"\nNot seaborne, dropped (config not_seaborne {sorted(dropped['k'].str[:4].unique())}): "
+          f"{dropped['tonnes'].sum() / 1e6:.1f} Mt ({pct(dropped['tonnes'].sum(), world_t)}), "
+          f"{dropped['usd'].sum() / 1e9:.1f} bn USD ({pct(dropped['usd'].sum(), world_v)}); "
+          f"{pct(dropped['imputed'].sum(), len(dropped))} of these flows had imputed q")
+    print_land_rules(pairs, world_t, world_v)
 
     intra = shared[shared["o"] == shared["d"]]
     print(f"\nIntra-region trade dropped (after land rules): {pct(intra['tonnes'].sum(), world_t)} of "
@@ -243,21 +308,18 @@ def print_summary(trade: pd.DataFrame, median: pd.Series, pairs: pd.DataFrame,
           f"{demand['value_usd'].sum() / 1e12:.2f} trillion USD = {pct(demand['value_usd'].sum(), world_v)} of value")
     kept_imputed = shared.loc[shared["o"] != shared["d"], "tonnes_imputed"].sum()
     print(f"  of the kept tonnes, imputed: {pct(kept_imputed, demand['tonnes'].sum())}")
-    print(f"Region pairs with demand: {len(demand)} of 756")
+    totals = pair_totals(demand)
+    print(f"Region pairs with demand: {len(totals)} of 756; (pair, class) rows: {len(demand)}")
+    print_classes(trade, demand)
 
-    table = demand.assign(Mt=demand["tonnes"] / 1e6, bn_usd=demand["value_usd"] / 1e9,
-                          usd_per_t=demand["value_per_tonne_usd"])[["o", "d", "Mt", "bn_usd", "usd_per_t"]]
-    print("\nTop 15 region pairs by tonnes:")
-    print(table.nlargest(15, "Mt").round(1).to_string(index=False))
-    print("\nTop 10 region pairs by value:")
-    print(table.nlargest(10, "bn_usd").round(1).to_string(index=False))
-    q = demand["value_per_tonne_usd"].quantile([0, 0.25, 0.5, 0.75, 1]).round(0)
-    print(f"\nValue per tonne across pairs (USD/t): min {q[0]:,.0f}, 25% {q[0.25]:,.0f}, "
-          f"median {q[0.5]:,.0f}, 75% {q[0.75]:,.0f}, max {q[1]:,.0f}")
-    totals = pd.DataFrame({"export_Mt": demand.groupby("o")["tonnes"].sum() / 1e6,
-                           "import_Mt": demand.groupby("d")["tonnes"].sum() / 1e6}).fillna(0)
-    print("\nSea trade by region (Mt), largest exporters first:")
-    print(totals.sort_values("export_Mt", ascending=False).round(0).astype(int).T.to_string())
+    print("\nTop 10 region pairs by tonnes (all classes):")
+    print(totals.nlargest(10, "Mt").round(1).to_string(index=False))
+    print("\nTop 10 region pairs by value (all classes):")
+    print(totals.nlargest(10, "bn_usd").round(1).to_string(index=False))
+    for name, group in demand.groupby("class"):
+        top = pair_totals(group).nlargest(5, "Mt")
+        print(f"\nTop 5 pairs, {name}: " + "; ".join(
+            f"{r.o}->{r.d} {r.Mt:.0f} Mt ({r.usd_per_t:,.0f} USD/t)" for r in top.itertuples()))
 
 
 # ---------------------------------------------------------------------------
@@ -270,6 +332,10 @@ def main() -> None:
 
     trade, codes = read_baci(config)
     trade, median = impute_missing_tonnes(trade)
+    trade = add_classes(trade, config["commodity_classes"])
+    not_cargo = is_not_seaborne(trade, config.get("not_seaborne") or [])
+    dropped, trade = trade[not_cargo], trade[~not_cargo]
+
     pairs = flag_land_pairs(country_pairs(trade, codes),
                             pd.read_csv(processed / "contig_pairs.csv"), config["land_pairs"])
     shared = to_region_pairs(pairs[~pairs["land"]],
@@ -280,8 +346,8 @@ def main() -> None:
         raise RuntimeError("Tonnes were lost or created when sharing countries out to regions")
     demand.round({"tonnes": 1, "value_usd": 0, "value_per_tonne_usd": 2}).to_csv(
         processed / "demand.csv", index=False)
-    print_summary(trade, median, pairs, shared, demand)
-    print(f"\nWrote {len(demand)} region pairs to {processed / 'demand.csv'}")
+    print_summary(trade, dropped, median, pairs, shared, demand)
+    print(f"\nWrote {len(demand)} rows to {processed / 'demand.csv'}")
 
 
 if __name__ == "__main__":

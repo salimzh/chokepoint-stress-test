@@ -145,6 +145,7 @@ For each ordered region pair (o, d), o ≠ d:
 **Capacitated chokepoints in the model:** `suez, babalmandab, ormuz, panama, malacca, gibraltar, bosporus`.
 Also record `south_africa` (Cape of Good Hope) and `sunda` transits (uncapacitated; used for validation).
 Map searoute passage names → PortWatch chokepoint IDs in `config.yaml` (document the mapping).
+- Added by human decision after Checkpoint 3 (2026-12-05): searoute `sunda` is compared with PortWatch **Sunda + Lombok combined** (chokepoint19 + chokepoint15, tonnes summed) for validation and reporting, because searoute sends Indian Ocean ↔ East Asia trade through Sunda where large ships really use Lombok. searoute `chili` (Magellan Strait, PortWatch chokepoint21) is reporting only and labelled **"Cape Horn / Magellan (searoute chili)"**.
 
 ### ✅ Checkpoint 2 — print/plot:
 - Number of pairs, routes-per-pair histogram, any pair with no route.
@@ -176,6 +177,7 @@ Defaults in `config.yaml` (all flagged `ASSUMPTION` until the human replaces the
 - `holding_rate_per_day: 0.00025` (≈ 9%/year cost of capital on cargo value)
 - `speed_knots: 14`
 - `lost_trade_factor: 0.5` (penalty per unserved tonne = factor × value per tonne)
+- Changed by human decision after Checkpoint 3 (2026-12-05): `shipping_cost_per_tonne_nm` is set per commodity class (§3.6) from public freight-rate data; `toll_per_tonne` = official toll revenue / official cargo tonnage of each canal (Suez 5.67, Panama 6.45 USD/t). Every value has its source in `config.yaml`; values without a source stay `ASSUMPTION` and enter the 4.8 sensitivity analysis. Modeled toll revenue is compared with the official Suez and Panama revenue.
 
 ### 3.3 LP (path-based multicommodity flow)
 Variables: `x[k,r] ≥ 0` tonnes of pair k on route r; `u[k] ≥ 0` unserved tonnes.
@@ -202,6 +204,22 @@ P[k] = lost_trade_factor * V_k / d_k
 3. Total cost is non-increasing as any capacity increases.
 4. All chokepoint shadow prices ≥ 0.
 5. Σ_r x + u = d for every pair (within tolerance).
+
+### 3.6 Commodity classes (added by human decision after Checkpoint 3, 2026-12-05)
+- Split demand into 3 classes g by HS6 code (longest matching prefix in `config.yaml → commodity_classes`):
+  - `liquid_bulk`: HS 27 (crude oil, petroleum products, LNG/LPG), except the codes listed under dry bulk.
+  - `dry_bulk`: HS 25–26 (minerals, ores), 2701–2704 (coal, lignite, peat, coke), HS 10–12 (cereals, milling products, oilseeds), HS 31 (fertilizers). Refinements (`ASSUMPTION`, products usually carried by bulk carriers): petroleum coke 271311/271312, sugar 1701, residues and oilcake 2302–2306, wood chips and pellets 4401, pig iron 7201, direct-reduced iron 7203, ferrous scrap 7204, alumina 281820.
+  - `general` (containerised and other general cargo): everything else.
+  - Electricity (HS 2716) is not cargo and is dropped (`config.yaml → not_seaborne`, `ASSUMPTION`).
+- Pairs become k = (o, d, g); `demand.csv` gets a `class` column. Imputation (3.1), land rules and region weights are unchanged.
+- Per class: `shipping_cost_per_tonne_nm[g]`; value per tonne from BACI for each (o, d, g) (holding cost and penalty); `panama_eligible_share[g]` = share of the class's tonnes carried on ships that fit the Neopanamax locks.
+- New LP rows (Panama ship size), for every k that has a route through Panama:
+```
+Σ_{r: panama ∈ passages(r)} x[k,r] ≤ panama_eligible_share[g(k)] × d[k]
+```
+  Their shadow prices (USD per extra eligible tonne) are reported with the capacity shadow prices. The scale factor s (3.4) is computed with these rows in place; they are proportional to demand, so s stays exact.
+- Report results by class: tonnes through every chokepoint by class and costs by class (`outputs/tables/baseline_flows_by_class.csv`, `outputs/tables/baseline_costs_by_class.csv`). Energy = `liquid_bulk`; non-energy = `dry_bulk` + `general` (needed for the Hormuz scenarios).
+- Test: tonnes through Panama of every k ≤ panama_eligible_share × d[k].
 
 ### ✅ Checkpoint 3 — print/plot:
 - Baseline total cost (USD), total unserved tonnes.
@@ -236,6 +254,9 @@ Add a non-sea route CN_E/CN_N → BLACK/EU via Kazakhstan and the Caspian with c
 
 ### 4.8 Sensitivity
 Vary shipping cost, holding rate, lost-trade factor and capacity percentile by ±50%. Does the chokepoint ranking change? Report Spearman rank correlations → `outputs/tables/sensitivity.csv`.
+- Added by human decision after Checkpoint 3 (2026-12-05):
+  - Every parameter without a source (`ASSUMPTION`) or taken from an unverified snapshot is varied too: shipping cost per class over the [low, high] range documented in `config.yaml`; `panama_eligible_share` per class (±50%, capped at 1); the dry-bulk refinement list (with / without); the electricity exclusion (with / without).
+  - **Europe–US reassignment run:** reassign Europe ↔ US trade from US_W to US_E / US_G (in proportion to their weights) and report how the Panama results change (Panama tonnes, binding constraints and shadow prices, Panama closure value).
 
 ### ✅ Checkpoint 4
 All figures/tables saved; `outputs/results_summary.md` with the key numbers and 5 bullet-point findings (numbers only — no speculation).
@@ -263,7 +284,10 @@ App runs locally; screenshot saved to `outputs/figures/app.png`.
 - `docs/model.md`: full mathematical formulation in LaTeX, notation table, explanation of duality and value curves.
 - Limitations to list: aggregation to regions; fixed demand (no trade or price response); linear costs; no port congestion/queueing; route avoidance modeled as capacity caps; AIS data uncertainty; BACI tonnage imputation.
   - Added by human decision at Checkpoint 2 (2026-12-05):
-    - **Panama and ship size:** the largest ships (Capesize bulk carriers, VLCC tankers, ultra-large container vessels) cannot use the Panama Canal. The model has one fleet, so it can send any cargo through Panama, including cargo that in reality moves on these ships.
+    - **Panama and ship size:** the largest ships (Capesize bulk carriers, VLCC tankers, ultra-large container vessels) cannot use the Panama Canal. The model has one fleet, so it can send any cargo through Panama, including cargo that in reality moves on these ships. (After Checkpoint 3 the commodity classes of §3.6 limit this, but the eligible shares are `ASSUMPTION`.)
     - **Australia at Sydney:** all of Australia's trade is assigned to region OCE (port: Sydney), but most of its bulk exports (iron ore, LNG) leave from north-west Australia (Port Hedland, Dampier). Sea distances for Australian trade are therefore off (e.g. Sydney → Shanghai is longer than Port Hedland → Shanghai).
   - Added by human decision after the demand summary (Phase 3, 2026-12-05):
     - **Russia → China by sea:** the land-border rule drops all RUS→CHN trade (287 Mt in BACI 2024), but part of it is seaborne (e.g. crude oil from western Russian ports to China via Suez and Malacca). Those tonnes are missing from the model's chokepoint flows.
+  - Added by human decision after Checkpoint 3 (2026-12-05):
+    - **Europe ↔ US West Coast:** the US split weights are the same for every trading partner, so part of Europe–US trade starts or ends on the US West Coast and must cross Panama (80 Mt at baseline, 17% of modeled Panama tonnes). In reality most of this trade uses Atlantic and Gulf ports. Sensitivity run in 4.8.
+    - **Cape Horn / Magellan:** searoute's `chili` passage stands for both the Magellan Strait and Cape Horn / Drake Passage, while PortWatch only counts the Magellan Strait. Modeled and observed tonnes are not comparable; reporting only, labelled "Cape Horn / Magellan (searoute chili)".

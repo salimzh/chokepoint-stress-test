@@ -104,6 +104,45 @@ land_pairs:
   sea_exceptions: [[IND, CHN], [CHN, PAK]]
 
 # -----------------------------------------------------------------------------
+# Phase 3.6 — commodity classes (SPEC.md §3.6; human decision after Checkpoint 3, 2026-12-05)
+# Every BACI HS6 product goes to the class whose code list has the LONGEST prefix of its code,
+# e.g. 270900 (crude oil) matches "27" -> liquid_bulk, 270112 (coal) matches "2701" -> dry_bulk.
+# Products matching no list are "general" (containerised and other general cargo).
+# -----------------------------------------------------------------------------
+commodity_classes:
+  liquid_bulk:   # energy: crude oil, petroleum products, LNG/LPG and other HS 27 (source: human decision)
+    - "27"
+  dry_bulk:
+    - "25"       # salt, sulphur, earths, stone, cement (source: human decision, HS 25-26)
+    - "26"       # ores, slag, ash (source: human decision)
+    - "2701"     # coal (source: human decision, coal 2701-2704)
+    - "2702"     # lignite
+    - "2703"     # peat
+    - "2704"     # coke
+    - "10"       # cereals (source: human decision, HS 10-12)
+    - "11"       # milling products (malt, flour, starch)
+    - "12"       # oilseeds
+    - "31"       # fertilizers (source: human decision)
+    # Refinements (ASSUMPTION: products usually shipped in bulk carriers):
+    - "271311"   # petroleum coke, not calcined
+    - "271312"   # petroleum coke, calcined
+    - "1701"     # cane or beet sugar
+    - "2302"     # bran and milling residues
+    - "2303"     # residues of starch, sugar and brewing (e.g. beet pulp)
+    - "2304"     # soybean oilcake / meal
+    - "2305"     # groundnut oilcake
+    - "2306"     # other oilcake
+    - "4401"     # fuel wood, wood chips, wood pellets
+    - "7201"     # pig iron
+    - "7203"     # direct-reduced iron
+    - "7204"     # ferrous waste and scrap
+    - "281820"   # aluminium oxide (alumina)
+  # general: everything else
+# Products that are not cargo: dropped from sea demand. ASSUMPTION (to confirm): electricity (HS 2716)
+# travels by wire; BACI gives it no quantity, so the imputation would invent 46 Mt of "liquid bulk".
+not_seaborne: ["2716"]
+
+# -----------------------------------------------------------------------------
 # Phase 2.1 / 2.2 — regions and country -> region mapping
 # -----------------------------------------------------------------------------
 regions_file: regions.yaml   # source: SPEC.md §2 (maritime regions + representative ports + country lists)
@@ -168,21 +207,27 @@ chokepoints:
   capacitated: [suez, babalmandab, ormuz, panama, malacca, gibraltar, bosporus]  # source: SPEC.md §2.3
   validation_only: [south_africa, sunda]  # source: SPEC.md §2.3 (no capacity in the LP; transits recorded for validation)
   reporting_only: [chili]  # source: human decision at Checkpoint 2: uncapacitated, mapped to PortWatch only to report flows
-  # searoute passage name -> PortWatch portid.
+  # searoute passage name -> list of PortWatch portids; observed tonnes are the SUM over the list.
   # source: passage names from searoute 1.6.2 (searoute/classes/passages.py); portids and names from
   # data/processed/chokepoints.csv. searoute also has bering, dardanelles, don-volga: not mapped
   # (dardanelles is uncapacitated and always crossed together with bosporus).
   passage_to_portwatch:
-    suez: chokepoint1          # Suez Canal
-    panama: chokepoint2        # Panama Canal
-    bosporus: chokepoint3      # Bosporus Strait
-    babalmandab: chokepoint4   # Bab el-Mandeb Strait
-    malacca: chokepoint5       # Malacca Strait
-    ormuz: chokepoint6         # Strait of Hormuz
-    south_africa: chokepoint7  # Cape of Good Hope
-    gibraltar: chokepoint8     # Gibraltar Strait
-    sunda: chokepoint19        # Sunda Strait
-    chili: chokepoint21        # Magellan Strait. Approximate: searoute 'chili' covers both the Magellan Strait and Cape Horn / Drake Passage. Reporting only
+    suez: [chokepoint1]          # Suez Canal
+    panama: [chokepoint2]        # Panama Canal
+    bosporus: [chokepoint3]      # Bosporus Strait
+    babalmandab: [chokepoint4]   # Bab el-Mandeb Strait
+    malacca: [chokepoint5]       # Malacca Strait
+    ormuz: [chokepoint6]         # Strait of Hormuz
+    south_africa: [chokepoint7]  # Cape of Good Hope
+    gibraltar: [chokepoint8]     # Gibraltar Strait
+    # Sunda Strait + Lombok Strait. source: human decision after Checkpoint 3: searoute sends Indian Ocean <->
+    # East Asia bulk trade through Sunda where large ships really use Lombok; validation and reporting only.
+    sunda: [chokepoint19, chokepoint15]
+    chili: [chokepoint21]        # Magellan Strait. Approximate: searoute 'chili' covers both the Magellan Strait and Cape Horn / Drake Passage. Reporting only
+  # Names used in tables and figures where the PortWatch name would mislead. source: human decision after Checkpoint 3.
+  labels:
+    sunda: Sunda + Lombok (searoute sunda)
+    chili: Cape Horn / Magellan (searoute chili)
 
 # -----------------------------------------------------------------------------
 # Phase 3.2 — route cost per tonne (SPEC.md §3.2)
@@ -191,10 +236,54 @@ chokepoints:
 #          + value_per_tonne[k] x holding_rate_per_day x sail_days[r]
 # -----------------------------------------------------------------------------
 costs:
-  shipping_cost_per_tonne_nm: 0.004  # ASSUMPTION: SPEC.md §3.2 default (USD per tonne per nautical mile)
-  toll_per_tonne:                    # ASSUMPTION: SPEC.md §3.2 default (USD per tonne)
-    suez: 7
-    panama: 7
+  # Shipping cost per tonne per nautical mile, by commodity class (SPEC.md §3.6), in USD.
+  #   rate per nm = freight rate on a benchmark route (USD/t) / route length (searoute, nm).
+  #   Class value = midpoint of the benchmark range; when there are two routes, the mean of their midpoints.
+  # source: 2023 rate snapshots reported by Argus Media, S&P Global Platts and Drewry (below). These
+  #   are single days, not annual averages, and the figures were taken from search-engine summaries
+  #   of the articles (the pages refuse automated access, so they could not be checked). Treated like
+  #   ASSUMPTION values: varied over [low, high] in the 4.8 sensitivity analysis.
+  shipping_cost_per_tonne_nm:
+    # Dry bulk. Capesize C5 Port Hedland -> Qingdao (3,531 nm): 7.25 USD/t (24 Aug 2023) to 9.60 USD/t
+    #   (19 Sep 2023), Argus "Pacific Capesize rates hit 2023 high"
+    #   (https://www.argusmedia.com/en/news-and-insights/latest-market-news/2490732-pacific-capesize-rates-hit-2023-high)
+    #   -> 0.00205-0.00272 per nm. Capesize C3 Tubarao -> Qingdao (11,137 nm): 19.5 USD/t (Platts Dry Freight
+    #   Wire bid, 1 Aug 2023) to 22 USD/t (Argus, 19 Sep 2023) -> 0.00175-0.00198 per nm.
+    #   Mean of the midpoints 0.00239 and 0.00186 = 0.0021; range [0.00175, 0.00272].
+    dry_bulk: 0.0021
+    # Liquid bulk. VLCC Ras Tanura -> Ningbo (TD3C route, 5,844 nm): 20.91 USD/t on 21 Jun 2023 "having surged
+    #   90% since the start of June" (S&P Global Platts, 22 Jun 2023) -> about 11.0 USD/t at the start of June
+    #   (= 20.91 / 1.9); 2.68 USD/bbl x 7.33 bbl/t = 19.6 USD/t (Argus Tanker Freight sample report, 25 Oct 2023;
+    #   7.33 barrels per tonne of crude: Energy Institute Statistical Review of World Energy, conversion factors).
+    #   Range 11.0-20.9 USD/t -> 0.00188-0.00358 per nm; midpoint 0.0027.
+    liquid_bulk: 0.0027
+    # General / containerised. Drewry World Container Index Shanghai -> Rotterdam (10,514 nm, via Suez):
+    #   1,027 USD per 40ft (early Oct 2023) to 1,171 USD per 40ft (30 Nov 2023), both before the Red Sea crisis.
+    #   Tonnes per 40ft = 2 TEU x 9.83 t per loaded TEU (Eurostat, EU27 2023: 772.4 Mt of goods in large containers,
+    #   tables mar_mg_am_cwhc, / 78.59 M loaded TEU = 96.68 M total - 18.09 M empty, table mar_mg_am_cvh)
+    #   = 19.66 t -> 52.2-59.6 USD/t; minus the Suez toll (5.67 USD/t, added separately by the model)
+    #   = 46.6-53.9 USD/t -> 0.00443-0.00513 per nm; midpoint 0.0048.
+    general: 0.0048
+  # Canal tolls per tonne of cargo = official toll revenue / official cargo tonnage (one average per canal;
+  # real tolls differ by ship type).
+  toll_per_tonne:
+    suez: 5.67    # source: Suez Canal Authority, calendar 2022: 8.0 billion USD of transit fees, 1.41 billion tons of cargo (reported by Hellenic Shipping News, "Egypt's Suez Canal nets $8bn in new annual record", Jan 2023) -> 8.0 / 1.41
+    panama: 6.45  # source: Panama Canal Authority, FY2023 (Oct 2022-Sep 2023): tolls 3,348.4 million USD, cargo 511.14 million long tons (https://pancanal.com/wp-content/uploads/2023/11/01-Panama-Canal-Traffic.pdf) -> 6.551 USD per long ton / 1.016047 t per long ton
+  # Official toll revenue, to compare with the model's toll revenue (report only, not used in the LP).
+  official_toll_revenue_usd:
+    suez: 8.0e+9      # source: as above, calendar 2022 (FY2022/23: 9.4 billion USD, Suez Canal Authority via The Star, 22 Jun 2023)
+    panama: 3.348e+9  # source: as above, FY2023 tolls
+  # Share of each class's tonnes that is carried on ships small enough for the Neopanamax locks
+  # (370.33 m long, 15.24 m draft: Panama Canal Authority, https://pancanal.com/en/?p=11957; about 120,000 dwt:
+  # Wikipedia "Panamax", New Panamax section).
+  # ASSUMPTION for all three: no public source gives these shares (UNCTAD Review of Maritime Transport 2024
+  # chapter II has fleet shares by ship type, not by size). Partial evidence: 93% of Australian iron ore
+  # is loaded on ships of 120,000 dwt and more (Banchero Costa via Hellenic Shipping News, Jan-Sep 2025).
+  # Varied in the 4.8 sensitivity analysis.
+  panama_eligible_share:
+    liquid_bulk: 0.6   # ASSUMPTION: crude mostly on VLCC/Suezmax (too big); products, LPG and most LNG carriers fit
+    dry_bulk: 0.5      # ASSUMPTION: iron ore and much coal on Capesize (too big); grain, fertilizer and minor bulks fit
+    general: 0.8       # ASSUMPTION: container ships above about 15,000 TEU do not fit; other general cargo ships do
   # Tolls are TRANSFERS (human decision at Checkpoint 2): the money goes from shippers to the canal's
   # country; no resource is used up. Every solution reports (i) shipper cost including tolls,
   # (ii) real resource cost excluding tolls, (iii) toll revenue by canal.

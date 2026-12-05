@@ -44,8 +44,8 @@ def test_closing_unused_chokepoint_changes_nothing(baseline):
     config, network, capacity = baseline
     routes = model.read_processed(config, "routes.csv", keep_default_na=False)
     pairs = network.pairs[network.pairs["o"].isin(ASIA_AND_GULF) & network.pairs["d"].isin(ASIA_AND_GULF)]
-    subset = model.build_network(pairs[["o", "d", "tonnes", "value_usd", "value_per_tonne_usd"]],
-                                 routes, config)
+    columns = ["o", "d", "class", "tonnes", "value_usd", "value_per_tonne_usd"]
+    subset = model.build_network(pairs[columns], routes, config)
     before = model.solve(subset, capacity)
     unused = [c for c in capacity.index if before.flows.get(c, 0.0) <= 1e-6]
     assert unused, "expected at least one chokepoint this trade does not use"
@@ -99,3 +99,22 @@ def test_tolls_are_transfers(baseline):
     money = model.cost_breakdown(network, solution, config["costs"]["toll_recipient"])
     assert same_cost(money["shipper_cost"], money["real_cost"] + sum(money["toll_revenue"].values()))
     assert same_cost(money["total"], money["shipper_cost"] + money["lost_trade"])
+
+
+def test_panama_ship_size_rule(baseline):
+    """
+    SPEC §3.6: for every pair k (one commodity class), the tonnes on routes through Panama are
+    at most panama_eligible_share[class] x d[k]: only ships that fit the Neopanamax locks.
+    Checked at baseline and with all capacities halved; flows by class must add up to all flows.
+    """
+    _, network, capacity = baseline
+    through_panama = network.crosses.loc["panama"].to_numpy() == 1
+    for solution in (model.solve(network, capacity), model.solve(network, capacity * 0.5)):
+        on_panama = pd.Series(solution.x[through_panama]).groupby(
+            network.paths["k"].to_numpy()[through_panama]).sum()
+        pairs = network.pairs.set_index("k").loc[on_panama.index]
+        limit = pairs["panama_share"] * pairs["tonnes"]
+        assert (on_panama <= limit * (1 + RELATIVE_TOLERANCE) + 1e-3).all()
+        assert np.allclose(solution.flows_by_class.sum(axis=1), solution.flows.reindex(
+            solution.flows_by_class.index), rtol=RELATIVE_TOLERANCE)
+    assert (solution.panama_size_price > 1e-9).any(), "expected some ship-size rows to bind"

@@ -363,7 +363,8 @@ LABEL_BELOW = {"bosporus"}             # chokepoint name below the ring (default
 SHORT_NAMES = {"suez": "Suez", "panama": "Panama", "bosporus": "Bosporus",
                "babalmandab": "Bab-el-Mandeb", "malacca": "Malacca", "ormuz": "Hormuz",
                "south_africa": "Cape of Good Hope", "gibraltar": "Gibraltar",
-               "sunda": "Sunda", "dardanelles": "Dardanelles", "chili": "Cape Horn/Magellan"}
+               "sunda": "Sunda", "dardanelles": "Dardanelles",
+               "chili": "Cape Horn / Magellan (searoute chili)"}
 
 
 def pick_route(menu: list, require: set, avoid: set) -> tuple:
@@ -525,11 +526,15 @@ def style_axes(ax, panel: dict) -> None:
 
 
 def load_chokepoints(config: dict) -> pd.DataFrame:
-    """PortWatch locations of the chokepoints that have a searoute passage name."""
-    mapping = config["chokepoints"]["passage_to_portwatch"]
+    """
+    PortWatch locations of the chokepoints that have a searoute passage name.
+    A passage mapped to several PortWatch chokepoints (sunda: Sunda + Lombok)
+    is drawn at the first one.
+    """
+    first_id = {passage: ids[0] for passage, ids in config["chokepoints"]["passage_to_portwatch"].items()}
     table = pd.read_csv(PROJECT_ROOT / config["paths"]["processed_dir"] / "chokepoints.csv")
-    table = table[table["portid"].isin(mapping.values())].copy()
-    table["passage"] = table["portid"].map({v: k for k, v in mapping.items()})
+    table = table[table["portid"].isin(first_id.values())].copy()
+    table["passage"] = table["portid"].map({v: k for k, v in first_id.items()})
     return table[["passage", "portid", "portname", "lat", "lon"]]
 
 
