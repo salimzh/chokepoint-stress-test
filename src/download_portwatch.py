@@ -158,6 +158,19 @@ def clean_daily(rows: list) -> pd.DataFrame:
     return daily
 
 
+def check_snapshot_date(daily: pd.DataFrame, data_as_of: str) -> None:
+    """
+    Stop if the cached data does not end on the snapshot date in config.yaml.
+
+    The project uses one frozen PortWatch snapshot ("data as of" date), so
+    every result can be reproduced from the same raw files.
+    """
+    last_day = str(daily["date"].max().date())
+    if last_day != data_as_of:
+        raise RuntimeError(f"PortWatch data ends {last_day}, but config.yaml says "
+                           f"portwatch.data_as_of = {data_as_of}")
+
+
 def clean_chokepoints(rows: list) -> pd.DataFrame:
     """Chokepoint list sorted by its number (chokepoint1, chokepoint2, ...)."""
     points = pd.DataFrame(rows).drop(columns=["ObjectId"])
@@ -208,6 +221,7 @@ def main() -> None:
         check_row_count(rows[name], expected, name)
 
     daily = clean_daily(rows["daily"])
+    check_snapshot_date(daily, pw["data_as_of"])
     points = clean_chokepoints(rows["chokepoints"])
     daily.to_csv(processed_dir / "chokepoints_daily.csv", index=False, date_format="%Y-%m-%d")
     points.to_csv(processed_dir / "chokepoints.csv", index=False)

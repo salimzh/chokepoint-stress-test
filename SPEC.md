@@ -22,7 +22,7 @@
 2. **Never fabricate data.** If a download or API call fails, stop and report the exact error. Do not create synthetic or placeholder data unless the human explicitly asks; if ever used, put `SYNTHETIC` in the file name.
 3. **All parameters live in `config.yaml`**, each with a comment: either a source (URL / document) or the word `ASSUMPTION`.
 4. **Code must be readable by high-school students learning operations research.** Short functions, clear names, docstrings explaining the *math* of each step.
-5. **Stack:** Python 3.11, pandas, numpy, requests, pyyaml, searoute, scipy (`linprog`, `method="highs"`), matplotlib, streamlit, pydeck, pytest. Ask before adding other heavy dependencies.
+5. **Stack:** Python 3.11, pandas, numpy, requests, pyyaml, searoute, scipy (`linprog`, `method="highs"`), matplotlib, streamlit, pydeck, pytest. Ask before adding other heavy dependencies. Exact versions are pinned in `requirements.txt` (environment actually used: Python 3.12, human decision 2026-12-05, because 3.11 was not installed).
 6. **Cache everything.** Raw downloads go to `data/raw/`; never re-download if the file exists.
 7. **Git:** commit after each phase with a clear message.
 8. **When uncertain about a modeling choice, ask** instead of guessing. List open questions at each checkpoint.

@@ -1,0 +1,13 @@
+# Pinned versions of the packages this project uses (SPEC.md §1.5).
+# Environment: Python 3.12 (human decision 2026-12-05; SPEC names 3.11, which was not installed).
+# Install:  pip install -r requirements.txt
+matplotlib==3.11.2
+numpy==2.5.5
+pandas==3.1.2
+pydeck==0.9.3
+pytest==9.2.0
+PyYAML==6.0.4
+requests==2.34.2
+scipy==1.18.1
+searoute==1.6.2
+streamlit==1.68.0

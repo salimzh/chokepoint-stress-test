@@ -36,6 +36,7 @@ portwatch:
   daily_query_url: https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Chokepoints_Data/FeatureServer/0/query  # source: SPEC.md §1.1; item description https://www.arcgis.com/home/item.html?id=3da2b9ca97684916b75c4013f95d18ab
   page_size: 1000          # source: SPEC.md §1.1 ("max 1000 records per request"; paginate with resultOffset)
   order_by_field: ObjectId # source: layer metadata (".../FeatureServer/0?f=json" → objectIdField = "ObjectId"); a fixed sort order makes paging stable
+  data_as_of: "2026-11-29"  # source: last date in the PortWatch download of 2026-12-05 (data/raw/portwatch/). Human decision at Checkpoint 1: keep this snapshot, do NOT re-download
 
 # -----------------------------------------------------------------------------
 # Phase 1.2 — CEPII BACI bilateral trade (HS6 product level)
@@ -53,6 +54,7 @@ gdp:
   indicator: NY.GDP.MKTP.CD   # source: SPEC.md §1.3; World Bank WDI "GDP (current US$)", https://data.worldbank.org/indicator/NY.GDP.MKTP.CD
   indicator_url: https://api.worldbank.org/v2/country/all/indicator/{indicator}  # source: World Bank API v2, https://datahelpdesk.worldbank.org/knowledgebase/articles/889392
   countries_url: https://api.worldbank.org/v2/country  # source: same API; used to drop regional/income-group aggregates (their region id is "NA")
-  first_year: 2015   # ASSUMPTION: search window start; only used to find the latest year that has data
+  first_year: 1960   # source: first year of the WDI GDP series; the full history is needed so every country gets its latest available value (human decision, Checkpoint 1, option b)
   last_year: 2026    # ASSUMPTION: current calendar year; the API has no values after the latest published year
   per_page: 20000    # source: World Bank API v2 docs (per_page parameter); large enough to get everything in one page
+  stale_before_year: 2023  # source: human decision at Checkpoint 1 (2026-12-05): a GDP value with gdp_year < 2023 is flagged stale = True, and the flag must be carried into ALL outputs that use GDP

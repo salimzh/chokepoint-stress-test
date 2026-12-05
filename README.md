@@ -8,8 +8,10 @@ See [SPEC.md](SPEC.md) for the full project specification.
 ```bash
 py -3.12 -m venv .venv
 .venv\Scripts\activate          # Windows  (macOS/Linux: source .venv/bin/activate)
-pip install pandas numpy requests pyyaml searoute scipy matplotlib streamlit pydeck pytest
+pip install -r requirements.txt
 ```
+
+[requirements.txt](requirements.txt) pins the exact package versions used (Python 3.12).
 
 ## Phase 1 — data download
 
@@ -21,10 +23,14 @@ python src/download_baci.py        # CEPII BACI trade (HS22, release V202601, ye
 python src/download_gdp.py         # World Bank GDP -> data/processed/gdp.csv
 ```
 
+**PortWatch data as of 2026-11-29.** The project uses one frozen PortWatch snapshot (downloaded 2026-12-05, last day 2026-11-29; `portwatch.data_as_of` in [config.yaml](config.yaml)). It is not re-downloaded.
+
+GDP is each country's latest available World Bank value; its year is in `gdp_year`, and values older than 2023 are flagged `stale`.
+
 Field names and units: [docs/data_dictionary.md](docs/data_dictionary.md).
 
 ## Data sources
 
-- Chokepoint transits: Sources: UN Global Platform; IMF PortWatch (portwatch.imf.org).
+- Chokepoint transits (data as of 2026-11-29): Sources: UN Global Platform; IMF PortWatch (portwatch.imf.org).
 - Bilateral trade: CEPII BACI, Gaulier, G. and Zignago, S. (2010), "BACI: International Trade Database at the Product-Level. The 1994-2007 Version", CEPII Working Paper 2010-23. https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37
 - GDP: World Bank, World Development Indicators, NY.GDP.MKTP.CD (GDP, current US$). https://data.worldbank.org/indicator/NY.GDP.MKTP.CD

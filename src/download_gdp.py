@@ -9,9 +9,13 @@ What this script does
 1. Downloads the World Bank country list. It also contains aggregates
    ("World", "Euro area", "High income", ...). Aggregates have region id "NA";
    we drop them so that only real economies remain.
-2. Downloads indicator NY.GDP.MKTP.CD (GDP, current US$) for a window of
-   years, and picks the LATEST YEAR that has data.
-3. Writes data/processed/gdp.csv with columns  iso3, country, year, gdp_usd.
+2. Downloads indicator NY.GDP.MKTP.CD (GDP, current US$) for all years.
+3. For EACH country keeps its latest available value (human decision at
+   Checkpoint 1, option b). Not every country has published the newest year,
+   so the year can differ between countries; it is stored in `gdp_year`.
+   A value older than `stale_before_year` is flagged  stale = True.
+4. Writes data/processed/gdp.csv with columns
+       iso3, country, gdp_year, gdp_usd, stale
 Raw answers are cached in data/raw/gdp/ (SPEC rule 6).
 
 Run from the project folder:   python src/download_gdp.py
@@ -90,37 +94,48 @@ def gdp_long(rows: list) -> pd.DataFrame:
     """One row per (country, year) with a known GDP value."""
     table = pd.DataFrame({
         "iso3": [r["countryiso3code"] for r in rows],
-        "year": [int(r["date"]) for r in rows],
+        "gdp_year": [int(r["date"]) for r in rows],
         "gdp_usd": [r["value"] for r in rows],
     })
     return table.dropna(subset=["gdp_usd"])
 
 
-def latest_year(gdp: pd.DataFrame) -> int:
-    """The latest year for which at least one country has a GDP value."""
-    return int(gdp["year"].max())
+def latest_value_per_country(all_years: pd.DataFrame) -> pd.DataFrame:
+    """
+    For each country keep only the row with the highest gdp_year.
+
+    Example: if a country has values for 2022, 2023 and 2024 (but not 2025),
+    we keep its 2024 value.
+    """
+    newest_first = all_years.sort_values(["iso3", "gdp_year"], ascending=[True, False])
+    return newest_first.drop_duplicates(subset="iso3", keep="first")
+
+
+def add_stale_flag(gdp: pd.DataFrame, stale_before_year: int) -> pd.DataFrame:
+    """stale = True when the value is older than `stale_before_year`."""
+    return gdp.assign(stale=gdp["gdp_year"] < stale_before_year)
 
 
 # ---------------------------------------------------------------------------
 # Checkpoint report
 # ---------------------------------------------------------------------------
-def print_checkpoint(result: pd.DataFrame, all_years: pd.DataFrame,
-                     countries: pd.DataFrame, year: int) -> None:
-    """Print the GDP part of Checkpoint 1, plus coverage of earlier years."""
+def print_checkpoint(result: pd.DataFrame, countries: pd.DataFrame,
+                     stale_before_year: int) -> None:
+    """Print the GDP part of Checkpoint 1: coverage, years used, stale values."""
     print("=" * 70)
     print("CHECKPOINT 1 - World Bank GDP (NY.GDP.MKTP.CD, current US$)")
     print("=" * 70)
     print(f"Economies in World Bank list (aggregates removed): {len(countries)}")
-    print(f"Latest year with data: {year}")
-    print(f"Countries with GDP in {year}: {len(result)}")
-    print(f"Sum of their GDP: {result['gdp_usd'].sum() / 1e12:,.2f} trillion USD")
-    per_year = all_years.groupby("year")["iso3"].nunique()
-    print(f"Countries with data by year: {per_year.to_dict()}")
-    previous = set(all_years.loc[all_years["year"] == year - 1, "iso3"])
-    dropped = sorted(previous - set(result["iso3"]))
+    print(f"Countries with a GDP value: {len(result)}")
+    print(f"Latest year overall: {result['gdp_year'].max()}")
+    print(f"Countries by gdp_year: {result['gdp_year'].value_counts().sort_index().to_dict()}")
+    stale = result[result["stale"]]
+    print(f"Stale (gdp_year < {stale_before_year}): {len(stale)}: "
+          + ", ".join(f"{r.iso3} {r.country} ({r.gdp_year})" for r in stale.itertuples()))
+    no_value = sorted(set(countries["iso3"]) - set(result["iso3"]))
     names = countries.set_index("iso3")["country"]
-    print(f"Have {year - 1} GDP but no {year} GDP ({len(dropped)}): "
-          + ", ".join(f"{c} ({names[c]})" for c in dropped))
+    print(f"No GDP value in any year ({len(no_value)}): "
+          + ", ".join(f"{c} {names[c]}" for c in no_value))
 
 
 # ---------------------------------------------------------------------------
@@ -143,13 +158,13 @@ def main() -> None:
 
     countries = real_countries(country_rows)
     all_years = gdp_long(gdp_rows).merge(countries, on="iso3")  # inner join drops aggregates
-    year = latest_year(all_years)
-    result = (all_years[all_years["year"] == year]
-              [["iso3", "country", "year", "gdp_usd"]]
+    latest = latest_value_per_country(all_years)
+    result = (add_stale_flag(latest, gdp_cfg["stale_before_year"])
+              [["iso3", "country", "gdp_year", "gdp_usd", "stale"]]
               .sort_values("iso3").reset_index(drop=True))
     result.to_csv(processed_dir / "gdp.csv", index=False)
 
-    print_checkpoint(result, all_years, countries, year)
+    print_checkpoint(result, countries, gdp_cfg["stale_before_year"])
 
 
 if __name__ == "__main__":

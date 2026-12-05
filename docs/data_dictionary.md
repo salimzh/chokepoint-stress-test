@@ -64,7 +64,7 @@ Licence: https://www.imf.org/external/terms.htm
 
 Note: despite its name, `capacity` is the estimated **cargo carried** (tonnes of goods), not the maximum the chokepoint can handle.
 
-**Observed (download of 2026-12-05):**
+**Observed (download of 2026-12-05; this is the frozen project snapshot, "data as of 2026-11-29"):**
 - 80,920 rows = 28 chokepoints × 2,890 days, 2019-01-01 → 2026-11-29. Every chokepoint has every day (no gaps).
 - No missing values, no negative values. `year/month/day` agree with `date`.
 - `n_total` = sum of the five `n_*` types exactly. `capacity` = sum of the five `capacity_*` types within rounding (max difference 4 t).
@@ -112,9 +112,9 @@ Rows with missing `q`: 364,215 = 3.24% of rows, 1.31% of value (imputed in Phase
 ## 3. World Bank — GDP
 
 - Indicator: `NY.GDP.MKTP.CD`, GDP (current US$). https://data.worldbank.org/indicator/NY.GDP.MKTP.CD
-- API: `https://api.worldbank.org/v2/country/all/indicator/NY.GDP.MKTP.CD?format=json&date=2015:2026`
-- Raw: `data/raw/gdp/countries_page1.json`, `data/raw/gdp/NY.GDP.MKTP.CD_2015-2026_page1.json`
-- Clean: `data/processed/gdp.csv`
+- API: `https://api.worldbank.org/v2/country/all/indicator/NY.GDP.MKTP.CD?format=json&date=1960:2026`
+- Raw: `data/raw/gdp/countries_page1.json`, `data/raw/gdp/NY.GDP.MKTP.CD_1960-2026_page1.json`
+- Clean: `data/processed/gdp.csv` — **each country's latest available value** (human decision, Checkpoint 1, option b)
 
 Raw API row fields used: `countryiso3code` (ISO3), `date` (year, text), `value` (USD, may be null). Country list fields used: `id` (ISO3), `name`, `region.id` (`"NA"` marks an aggregate such as "World" or "High income"; these are removed).
 
@@ -122,11 +122,14 @@ Raw API row fields used: `countryiso3code` (ISO3), `date` (year, text), `value` 
 |---|---|---|
 | `iso3` | | World Bank ISO3 code (World Bank uses a few non-ISO codes, e.g. `XKX` Kosovo, `CHI` Channel Islands) |
 | `country` | | World Bank country name |
-| `year` | | Year of the value (all rows = latest year with data) |
-| `gdp_usd` | current USD | GDP |
+| `gdp_year` | | Year of this country's value = its latest year with data (differs between countries) |
+| `gdp_usd` | current USD | GDP in `gdp_year` |
+| `stale` | True/False | True when `gdp_year < 2023` (`gdp.stale_before_year` in config). **Must be carried into every output that uses GDP.** |
 
-**Observed (data last updated by the World Bank 2026-11-11):** 217 economies after removing aggregates. Latest year with data = 2025: 186 countries, total 116.45 trillion USD.
-31 economies have no 2025 value. Those with 2024 but not 2025 values: ABW, AFG, ARE, BHS, BMU, CUW, CYM, FRO, LBN, LIE, MCO, NCL, PYF, TCA. Older gaps: ASM, CHI, CUB (last 2020), ERI (none), GIB (none), GRL, GUM, IMN, MAF, MNP, PRK (none), SMR, SSD (last 2015), SYR (last 2022), VGB (none), VIR, YEM (last 2018).
+**Observed (data last updated by the World Bank 2026-11-11):** 217 economies after removing aggregates; 214 have a value.
+- `gdp_year` = 2025: 186 countries; 2024: 14 (incl. ARE, LBN, AFG); 2023: 4.
+- Stale (10): ASM (2022), CUB (2020), ERI (2011), GUM (2022), MAF (2021), MNP (2022), SSD (2015), SYR (2022), VIR (2022), YEM (2018).
+- No value in any year (3, not in `gdp.csv`): GIB Gibraltar, PRK North Korea, VGB British Virgin Islands.
 
 ---
 
