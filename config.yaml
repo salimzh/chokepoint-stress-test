@@ -1,0 +1,58 @@
+# =============================================================================
+# config.yaml — every parameter of the Chokepoint Stress-Test project.
+#
+# Rule (SPEC.md §1.3): every value has a comment that gives either
+#   - a SOURCE (a URL or a document), or
+#   - the word ASSUMPTION (a choice we made; to be replaced by a sourced value
+#     or confirmed by the human).
+#
+# Later phases (regions, routes, costs, capacities, scenarios) will add their
+# own sections below.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Project folders
+# -----------------------------------------------------------------------------
+paths:
+  raw_dir: data/raw              # source: SPEC.md §2 (untouched downloads, cached; never re-downloaded)
+  processed_dir: data/processed  # source: SPEC.md §2 (clean CSVs used by the model and the app)
+
+# -----------------------------------------------------------------------------
+# Network settings (affect only how we download, never the results)
+# -----------------------------------------------------------------------------
+http:
+  timeout_seconds: 300   # ASSUMPTION: how long to wait for one server answer before giving up
+  user_agent: chokepoint-stress-test/0.1 (research code)  # ASSUMPTION: generic client name sent to the data servers
+
+# -----------------------------------------------------------------------------
+# Phase 1.1 — IMF PortWatch chokepoints (ArcGIS FeatureServer)
+# Citation required in README and app footer:
+#   "Sources: UN Global Platform; IMF PortWatch (portwatch.imf.org)."
+# -----------------------------------------------------------------------------
+portwatch:
+  # Chokepoint list + metadata (28 features, one per chokepoint).
+  chokepoints_query_url: https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/PortWatch_chokepoints_database/FeatureServer/0/query  # source: SPEC.md §1.1; item description https://www.arcgis.com/home/item.html?id=fa9a5800b0ee4855af8b2944ab1e07af
+  # Daily transit calls and trade volumes (metric tons) per chokepoint.
+  daily_query_url: https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Chokepoints_Data/FeatureServer/0/query  # source: SPEC.md §1.1; item description https://www.arcgis.com/home/item.html?id=3da2b9ca97684916b75c4013f95d18ab
+  page_size: 1000          # source: SPEC.md §1.1 ("max 1000 records per request"; paginate with resultOffset)
+  order_by_field: ObjectId # source: layer metadata (".../FeatureServer/0?f=json" → objectIdField = "ObjectId"); a fixed sort order makes paging stable
+
+# -----------------------------------------------------------------------------
+# Phase 1.2 — CEPII BACI bilateral trade (HS6 product level)
+# -----------------------------------------------------------------------------
+baci:
+  release: V202601   # source: https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37 — latest release listed on 2026-12-05 (zip files dated 2026-01-22)
+  hs_version: HS22   # source: same page — "HS17 (2017-2024)", "HS22 (2022-2024)": both end in 2024. HS22 chosen (SPEC §1.2 allows HS17 or HS22): same latest year, products in their native 2022 codes, 301 MB zip instead of 795 MB
+  year: 2024         # source: same page — most recent year in the HS22 V202601 release (SPEC §1.2: "only the most recent full year"); the script checks this is the newest year inside the zip
+  url_template: https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_{hs_version}_{release}.zip  # source: download link on the page above
+
+# -----------------------------------------------------------------------------
+# Phase 1.3 — GDP (World Bank World Development Indicators)
+# -----------------------------------------------------------------------------
+gdp:
+  indicator: NY.GDP.MKTP.CD   # source: SPEC.md §1.3; World Bank WDI "GDP (current US$)", https://data.worldbank.org/indicator/NY.GDP.MKTP.CD
+  indicator_url: https://api.worldbank.org/v2/country/all/indicator/{indicator}  # source: World Bank API v2, https://datahelpdesk.worldbank.org/knowledgebase/articles/889392
+  countries_url: https://api.worldbank.org/v2/country  # source: same API; used to drop regional/income-group aggregates (their region id is "NA")
+  first_year: 2015   # ASSUMPTION: search window start; only used to find the latest year that has data
+  last_year: 2026    # ASSUMPTION: current calendar year; the API has no values after the latest published year
+  per_page: 20000    # source: World Bank API v2 docs (per_page parameter); large enough to get everything in one page
