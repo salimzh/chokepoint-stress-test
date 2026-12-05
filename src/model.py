@@ -30,6 +30,8 @@ Route cost per tonne (SPEC §3.2, by class §3.6):
            + panama_friction f (only on routes through Panama, see below)
            + pipeline tariff x number of pipelines on route r (bypass pipelines, crude oil only,
                                                               see pipelines.py)
+           + land cost of the land leg (Central Asian gateway routes only, Phase 4c,
+                                       see gateways.py)
     P[k]   = lost_trade_factor x value_per_tonne[k]
 
 Tolls are transfers (human decision): they move money from shippers to Egypt
@@ -56,6 +58,9 @@ until it no longer changes (a few rounds).
 Bypass pipelines (SPEC §3.8): each capacity group (e.g. Saudi East-West + UAE
 Abu Dhabi) is one more "<=" row, written like a chokepoint row:
     sum of x[k,r] over routes r that use the group  <=  Cap[group].
+Central Asian gateways (Phase 4c, gateways.py) work the same way: each gateway
+capacity group (e.g. gw_titr, the Middle Corridor) is one more "<=" row. Pipeline
+and gateway capacities are physical limits: they stay fixed while s is fitted.
 
 Panama friction (in-sample calibration, SPEC §3.7)
 --------------------------------------------------
@@ -80,6 +85,7 @@ import yaml
 from scipy import sparse
 from scipy.optimize import linprog
 
+import gateways
 import pipelines
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -147,16 +153,17 @@ def observed_annual(daily: pd.DataFrame, config: dict) -> pd.Series:
 class Network:
     """Everything the LP needs, apart from the capacities."""
     pairs: pd.DataFrame   # k: o, d, class, energy, crude, tonnes, value_usd, value_per_tonne_usd, penalty, panama_share
-    paths: pd.DataFrame   # variable x[k,r]: k, o, d, class, energy, crude, route_id, passages, pipeline,
-                          #                  shipping, toll, holding, friction, pipeline_cost, cost
+    paths: pd.DataFrame   # variable x[k,r]: k, o, d, class, energy, crude, route_id, passages, pipeline, link,
+                          #                  shipping, toll, holding, friction, pipeline_cost, land, cost
     crosses: pd.DataFrame  # 1 if path (column) crosses passage (row), else 0
     tolls: dict           # canal -> toll per tonne
     friction: float = 0.0  # Panama friction f, USD per tonne (calibrated, see calibrate())
 
 
 def total_cost(paths: pd.DataFrame) -> pd.Series:
-    """c[k,r] = shipping + tolls + holding + Panama friction + pipeline tariffs (USD per tonne)."""
-    return paths["shipping"] + paths["toll"] + paths["holding"] + paths["friction"] + paths["pipeline_cost"]
+    """c[k,r] = shipping + tolls + holding + Panama friction + pipeline tariffs + land leg (USD per tonne)."""
+    return (paths["shipping"] + paths["toll"] + paths["holding"] + paths["friction"] + paths["pipeline_cost"]
+            + paths["land"])
 
 
 def real_cost(paths: pd.DataFrame) -> pd.Series:
@@ -165,7 +172,7 @@ def real_cost(paths: pd.DataFrame) -> pd.Series:
 
 
 def route_costs(paths: pd.DataFrame, config: dict, friction: float = 0.0) -> pd.DataFrame:
-    """Add the five parts of c[k,r] (USD per tonne) and their sum; shipping rate by class."""
+    """Add the six parts of c[k,r] (USD per tonne) and their sum; shipping rate by class."""
     costs = config["costs"]
     tolls = costs["toll_per_tonne"]
     tariff = config["pipelines"]["tariff_usd_per_t"] if config.get("pipelines") else 0.0
@@ -175,7 +182,8 @@ def route_costs(paths: pd.DataFrame, config: dict, friction: float = 0.0) -> pd.
         toll=[sum(tolls.get(p, 0.0) for p in ps) for ps in paths["passages"]],
         holding=paths["value_per_tonne_usd"] * costs["holding_rate_per_day"] * paths["sail_days"],
         friction=[friction if "panama" in ps else 0.0 for ps in paths["passages"]],
-        pipeline_cost=[tariff * len(name.split("+")) if name else 0.0 for name in paths["pipeline"]])
+        pipeline_cost=[tariff * len(name.split("+")) if name else 0.0 for name in paths["pipeline"]],
+        land=gateways.land_cost(paths, config))
     return paths.assign(cost=total_cost(paths))
 
 
@@ -202,12 +210,13 @@ def crossing_matrix(paths: pd.DataFrame) -> pd.DataFrame:
 
 def build_network(demand: pd.DataFrame, routes: pd.DataFrame, config: dict) -> Network:
     """
-    Join demand and routes (sea routes and, if configured, pipeline routes), compute costs,
-    penalties and the crossing matrix. Pipeline routes are kept only for crude oil (demand
-    column `crude`, HS 2709; config pipelines.crude_only).
+    Join demand and routes (sea routes and, if configured, pipeline routes and Central Asian
+    gateway routes), compute costs, penalties and the crossing matrix. Pipeline routes (and the
+    gateways' oil pipelines) are kept only for crude oil (demand column `crude`, HS 2709;
+    config pipelines.crude_only).
     """
     costs = config["costs"]
-    routes = pipelines.with_pipeline_routes(routes, config)
+    routes = gateways.with_gateway_routes(pipelines.with_pipeline_routes(routes, config), config)
     pairs = demand.reset_index(drop=True).copy()
     pairs["penalty"] = costs["lost_trade_factor"] * pairs["value_per_tonne_usd"]
     pairs["panama_share"] = pairs["class"].map(costs["panama_eligible_share"])
@@ -218,7 +227,9 @@ def build_network(demand: pd.DataFrame, routes: pd.DataFrame, config: dict) -> N
     if config.get("pipelines"):
         allowed = paths["crude"] if config["pipelines"]["crude_only"] else pd.Series(True, index=paths.index)
         paths = paths[(paths["pipeline"] == "") | allowed]
+    paths = gateways.keep_allowed(paths, config)
     paths["passages"] = [tuple(s.split(";")) if s else () for s in paths["passages"]]
+    paths = gateways.add_class_rows(paths, config)
     paths = route_costs(paths.sort_values(["k", "route_id"]).reset_index(drop=True), config)
     if set(pairs["k"]) - set(paths["k"]):
         raise RuntimeError("Some pairs with demand have no route")
@@ -415,6 +426,11 @@ def pipeline_limits(capacity: pd.Series) -> pd.Series:
     return capacity[capacity.index.str.startswith(pipelines.PREFIX)]
 
 
+def fixed_limits(capacity: pd.Series) -> pd.Series:
+    """Pipeline and gateway capacities: physical limits, kept while the scale factor s is fitted."""
+    return capacity[capacity.index.str.startswith((pipelines.PREFIX, gateways.PREFIX))]
+
+
 def scale_factor(network: Network, observed: pd.Series, chokepoints: list, fixed: pd.Series = None,
                  rounds: int = 30) -> tuple:
     """
@@ -443,7 +459,7 @@ def calibrated_at(network: Network, friction: float, capacity: pd.Series, observ
     Panama flow of the scaled network (with capacities). Returns a dict with both.
     """
     priced = with_friction(network, friction)
-    s, modeled, seen = scale_factor(priced, observed, config["scale"]["chokepoints"], pipeline_limits(capacity))
+    s, modeled, seen = scale_factor(priced, observed, config["scale"]["chokepoints"], fixed_limits(capacity))
     flow = solve(scaled(priced, s), capacity).flows.get("panama", 0.0)
     return {"friction": friction, "s": s, "modeled": modeled, "observed": seen, "panama_flow": flow}
 
@@ -493,6 +509,8 @@ def baseline(config: dict, demand: pd.DataFrame = None, routes: pd.DataFrame = N
     capacity = capacities(daily, config)
     if config.get("pipelines"):
         capacity = pd.concat([capacity, pipelines.capacity(config)])
+    if config.get("central_asia"):
+        capacity = pd.concat([capacity, gateways.capacity(config)])
     unscaled = build_network(demand, routes, config)
     if friction is None:
         calibration = calibrate(unscaled, capacity, observed, config)
@@ -523,8 +541,26 @@ def fit_table(solution: Solution, observed: pd.Series, config: dict) -> pd.DataF
     table["capacity_Mt"] = table["passage"].map(solution.capacity) / 1e6
     table["utilisation"] = table["modeled_Mt"] / table["capacity_Mt"]
     table["shadow_price_usd_per_t"] = table["passage"].map(solution.shadow_price)
+    table = with_second_reference(table, config)
     groups = [group_row(name, members, table) for name, members in (config.get("passage_groups") or {}).items()]
     return pd.concat([table] + groups, ignore_index=True) if groups else table
+
+
+def with_second_reference(table: pd.DataFrame, config: dict) -> pd.DataFrame:
+    """
+    A second observed level for a few passages (config fit_second_reference, e.g. the Bosporus in 2024,
+    the year of the BACI demand). Columns observed_<label>_Mt and modeled_over_observed_<label>,
+    empty for the other passages. Reporting only.
+    """
+    second = config.get("fit_second_reference")
+    if not second:
+        return table
+    level = observed_annual(daily_tonnes(config, second["start"], second["end"]), config)
+    listed = table["passage"].isin(second["passages"])
+    observed_col, ratio_col = f"observed_{second['label']}_Mt", f"modeled_over_observed_{second['label']}"
+    table[observed_col] = table["passage"].map(level).where(listed) / 1e6
+    table[ratio_col] = table["modeled_Mt"] / table[observed_col]
+    return table
 
 
 GROUP_LABELS = {"se_asian_straits": "Southeast Asian straits"}

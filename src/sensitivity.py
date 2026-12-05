@@ -30,7 +30,9 @@ Variants (factor = config sensitivity.factor = 0.5, i.e. x0.5 and x1.5):
         once with f re-fitted and once with f kept at the base value.
 Every run also records each chokepoint's substitutability index (net lost trade / change in
 social cost), its class (non-substitutable if the index > 0.5; SPEC §4.3), whether it is
-borderline (index 0.45 to 0.55), and the class of the Checkpoint 4b log rule as a robustness note.
+borderline (index 0.45 to 0.55), whether the index had to be clipped to [0, 1] (a part is negative:
+the closure frees room on a row that binds at baseline), and the class of the Checkpoint 4b log rule
+as a robustness note.
 
 Run from the project folder:   python src/sensitivity.py
 """
@@ -200,6 +202,7 @@ def describe(base, base_money, calibration, closures: pd.DataFrame) -> dict:
             **{f"index_{c}": closures.loc[c, "substitutability_index"] for c in values.index},
             **{f"class_{c}": closures.loc[c, "classification"] for c in values.index},
             **{f"borderline_{c}": closures.loc[c, "borderline"] for c in values.index},
+            **{f"clipped_{c}": closures.loc[c, "index_clipped"] for c in values.index},
             **{f"class_log_{c}":closures.loc[c, "classification_log_rule"] for c in values.index},
             "ranking": " > ".join(scenarios.label_of({}, c) for c in ranking.index)}
 
@@ -259,6 +262,10 @@ def print_report(table: pd.DataFrame) -> None:
     flagged = [(r["variant"], c) for _, r in table.iterrows() for c in chokepoints if r[f"borderline_{c}"]]
     print(f"Borderline closures: {len(flagged)} of {len(table) * len(chokepoints)}"
           + (": " + "; ".join(f"{v} / {c}" for v, c in flagged) if flagged else ""))
+    clipped = [(r["variant"], c) for _, r in table.iterrows() for c in chokepoints if r[f"clipped_{c}"]]
+    print(f"Index clipped to [0, 1] (a part is negative: the closure frees room on a row that binds at baseline): "
+          f"{len(clipped)} of {len(table) * len(chokepoints)}"
+          + (": " + "; ".join(f"{v} / {c}" for v, c in clipped) if clipped else ""))
     differ = [(r["variant"], c) for _, r in table.iterrows() for c in chokepoints
               if r[f"class_{c}"] != r[f"class_log_{c}"]]
     print(f"Robustness note - the Checkpoint 4b log rule gives a different class in {len(differ)} of "

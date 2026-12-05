@@ -103,16 +103,21 @@ land_pairs:
   # Himalayan border, port-to-port bulk trade (e.g. Indian iron ore to China, 2024: 35 Mt).
   sea_exceptions: [[IND, CHN], [CHN, PAK]]
   # rule 4: both countries in continental Europe. ASSUMPTION (human decision after Checkpoint 4b, 2026-12-05):
-  #   trade among Moldova, Belarus, the Western Balkans, Switzerland, Norway and the EU members is
+  #   trade among Moldova, Belarus, the Western Balkans, Switzerland and the EU members is
   #   land trade. Western Balkans = Albania, Bosnia and Herzegovina, Montenegro, North Macedonia, Serbia
   #   (BACI has no separate code for Kosovo). The EU members are the list of rule 2.
   #   Ukraine was removed (human decision after the Checkpoint 4b follow-ups, 2026-12-06): its trade with
   #   non-neighbouring EU countries is mainly seaborne via the Black Sea and the Bosporus; its trade with
   #   neighbours is already dropped by rule 1 (land border).
-  #   Norway is kept for now (same decision). Check asked for by the human: Norway -> Poland in BACI 2024 is
-  #   13.36 Mt, of which HS 2709 crude oil 10.43 Mt (78%), HS 2517 stone 1.57 Mt (12%) and HS 2711 gas only
-  #   0.20 Mt (1.5%). It is NOT mainly pipeline gas (Baltic Pipe); reported to the human, rule kept until decided.
-  continental_europe: [MDA, BLR, ALB, BIH, MNE, MKD, SRB, CHE, NOR]
+  #   Norway was removed too (human decision before Phase 4c, 2026-12-06): Norway -> Poland in BACI 2024 is
+  #   13.36 Mt, of which HS 2709 crude oil 10.43 Mt (78%, by tanker), HS 2517 stone 1.57 Mt (12%) and HS 2711
+  #   gas only 0.20 Mt (1.5%), so it is not mainly Baltic Pipe gas; the same logic as Ukraine.
+  continental_europe: [MDA, BLR, ALB, BIH, MNE, MKD, SRB, CHE]
+  # rule 5 (Phase 4c): trade of the five Central Asian countries with China and Russia is land trade (rail,
+  #   pipelines). source: docs/central_asia_gateways.md §2.1 ("Trade with China, Russia and neighbours stays
+  #   excluded (land trade), as before"). New for UZB and TKM with China and for UZB, TJK and TKM with Russia
+  #   (no land border, not in the EAEU), e.g. Turkmenistan -> China 19.0 Mt, 99% HS 27 (pipeline gas).
+  central_asia: {countries: [KAZ, UZB, KGZ, TJK, TKM], partners: [CHN, RUS]}
 
 # -----------------------------------------------------------------------------
 # Phase 3.6 — commodity classes (SPEC.md §3.6; human decision after Checkpoint 3, 2026-12-05)
@@ -401,6 +406,15 @@ capacity:
   window_start: "2019-01-01"   # source: SPEC.md §3.4 (pre-crisis window)
   window_end: "2023-10-31"     # source: SPEC.md §3.4 (last month before the Red Sea attacks)
   days_per_year: 365           # source: SPEC.md §3.4
+# Second comparison of the baseline with PortWatch (human decision before Phase 4c, 2026-12-06): demand is BACI
+# 2024, and the 2019-2023 mean includes years when Ukraine's sea exports were disrupted, so the Bosporus is also
+# compared with its observed 2024 tonnage. Reporting only: nothing is calibrated on it.
+fit_second_reference:
+  label: "2024"
+  start: "2024-01-01"            # source: human decision ("observed 2024 Bosporus tonnage")
+  end: "2024-12-31"
+  passages: [bosporus]           # source: human decision
+
 calibration:
   # Panama friction f (USD per tonne) on every route through Panama: waiting, slot reservation and draft
   # costs that are not in the model. source: human decision after Checkpoint 3 (2026-12-05): calibrate
@@ -468,8 +482,8 @@ scenarios:
 
 incidence:                       # SPEC §4.6
   exporter_share: 0.5            # ASSUMPTION: SPEC §4.6 default (exporter / importer split of each pair's cost change 50/50)
-  # source: SPEC §4.6 ("show Central Asia separately"). NOT reported for now (human decision after Checkpoint 4,
-  # 2026-12-05): their results depend on a single Black Sea gateway; alternative land gateways come in Phase 4c.
+  # source: SPEC §4.6 ("show Central Asia separately"). Not reported after Checkpoint 4 (human decision, 2026-12-05,
+  # single Black Sea gateway); reported again in Phase 4c with the land gateways (CA5 rows of ca_incidence.csv).
   central_asia: [KAZ, KGZ, TJK, TKM, UZB]
   # Rows of these countries in incidence.csv get provisional = True until Phase 4c (inland nodes with land
   # gateways) is done and approved. source: human decision after Checkpoint 4b (Central Asia + Armenia).
@@ -490,6 +504,130 @@ currency:
 
 # Groups of passages reported together (human decision after Checkpoint 4): flows and observed tonnes are
 # summed. Malacca + Sunda + Lombok = "Southeast Asian straits" (primary); individual straits are secondary.
+# -----------------------------------------------------------------------------
+# Phase 4c — Central Asia gateways (SPEC Phase 4c; docs/central_asia_gateways.md, "the gateways doc").
+# Statuses as in the gateways doc: page = read on the source page; excerpt = text excerpt returned by web
+# search; secondary = third-party outlet. Coordinates: "file" = project data, "page" = read on the page.
+# -----------------------------------------------------------------------------
+central_asia:
+  # Inland nodes replace the BLACK gateway of these countries (gateways doc §2.1; Armenia: SPEC §4.6).
+  inland_nodes: {KAZ: INL_KAZ, UZB: INL_UZB, KGZ: INL_KGZ, TJK: INL_TJK, TKM: INL_TKM, ARM: INL_ARM}
+  # Representative origins (gateways doc §2.1). Kazakhstan: West (Atyrau) for liquid bulk, Centre (Karaganda)
+  # for dry bulk and general cargo. Other countries: the capital.
+  origins:
+    KAZ_west:   {place: Atyrau,    lat: 47.11667, lon: 51.88333}  # source: https://en.wikipedia.org/wiki/Atyrau (page, read 2026-12-06: 47°07′00″N 51°53′00″E)
+    KAZ_centre: {place: Karaganda, lat: 49.80278, lon: 73.10556}  # source: https://en.wikipedia.org/wiki/Karaganda (page, read 2026-12-06: 49°48′10″N 73°06′20″E)
+    UZB: {place: Tashkent, lat: 41.3052, lon: 69.269}    # source: World Bank country API, capitalCity (file data/raw/gdp/countries_page1.json)
+    KGZ: {place: Bishkek,  lat: 42.8851, lon: 74.6057}   # source: same
+    TJK: {place: Dushanbe, lat: 38.5878, lon: 68.7864}   # source: same
+    TKM: {place: Ashgabat, lat: 37.9509, lon: 58.3794}   # source: same
+    ARM: {place: Yerevan,  lat: 40.1596, lon: 44.509}    # source: same
+  kaz_west_classes: [liquid_bulk]   # source: gateways doc §2.1 (West for liquid bulk, Centre for the rest)
+  # Gateway ports: PortWatch ports database (file data/processed/ports.csv). "Botas" (port162) is the BOTAŞ
+  # Ceyhan marine terminal at the end of the BTC pipeline (ASSUMPTION that this PortWatch entry is Ceyhan).
+  ports: {Novorossiysk: port833, Ust-Luga: port1095, Poti: port1016, Mersin: port735, Ceyhan: port162,
+          Lianyungang: port644, Bandar Abbas: port107, Aktau: port16, Baku: port100}
+  places:
+    Erzurum: {lat: 39.90861, lon: 41.27694}   # source: https://en.wikipedia.org/wiki/Erzurum (page, read 2026-12-06: 39°54′31″N 41°16′37″E)
+    Xian:    {lat: 34.26111, lon: 108.94222}  # source: https://en.wikipedia.org/wiki/Xi%27an (page, read 2026-12-06: 34°15′40″N 108°56′32″E)
+  # Gateway links (gateways doc §1 table and §3.1 "Model mapping"). label = the doc's gateway label (reported
+  # flows); group = capacity row (null = no limit); region = the port region whose existing sea routes follow.
+  # Pipeline links carry crude oil only (HS 2709, as the bypass pipelines, human decision after Checkpoint 4b)
+  # and only exports (ASSUMPTION: the pipelines flow one way, out of Kazakhstan).
+  links:
+    ru_black_rail:  {label: G_RU_BLACK,  mode: rail,     port: Novorossiysk, region: BLACK,  group: gw_ru_rail,       countries: [KAZ, UZB, KGZ, TJK, TKM]}
+    ru_baltic_rail: {label: G_RU_BALTIC, mode: rail,     port: Ust-Luga,     region: BALTIC, group: gw_ru_rail,       countries: [KAZ, UZB, KGZ, TJK, TKM]}
+    atyrau_samara:  {label: G_RU_BALTIC, mode: pipeline, port: Ust-Luga,     region: BALTIC, group: gw_atyrau_samara, countries: [KAZ]}
+    cpc:            {label: G_CPC,       mode: pipeline, port: Novorossiysk, region: BLACK,  group: gw_cpc,           countries: [KAZ]}
+    mc_poti:        {label: G_MC_POTI,   mode: rail,     port: Poti,         region: BLACK,  group: gw_titr, caspian: true, countries: [KAZ, UZB, KGZ, TJK, TKM]}
+    mc_turkey:      {label: G_MC_TURKEY, mode: rail,     port: Mersin,       region: MED_E,  group: gw_titr, caspian: true, countries: [KAZ, UZB, KGZ, TJK, TKM]}
+    btc:            {label: G_BTC,       mode: pipeline, port: Ceyhan,       region: MED_E,  group: gw_btc,  caspian: true, countries: [KAZ]}
+    cn_lyg:         {label: G_CN_LYG,    mode: rail,     port: Lianyungang,  region: CN_N,   group: gw_cn_lyg,        countries: [KAZ, UZB, KGZ, TJK, TKM]}
+    ir_bnd:         {label: G_IR_BND,    mode: rail,     port: Bandar Abbas, region: GULF,   group: gw_ir,            countries: [KAZ, UZB, KGZ, TJK, TKM, ARM]}
+    ge_poti:        {label: G_GE_POTI,   mode: rail,     port: Poti,         region: BLACK,  group: null,             countries: [ARM]}
+  # Land distances (gateways doc §2.4): official TITR distances where they exist, otherwise great-circle x
+  # circuity. source: TITR wagon cargo tariffs 2026, https://middlecorridor.com/images/tariffs/2026/6-en-fix.pdf
+  # (page): Zhana-Karagandy -> Batumi/Poti 3,550 km; Kulsary -> Batumi/Poti 2,025 km (Kulsary stands for the
+  # West origin, ASSUMPTION); Zhana-Karagandy -> Kars -> Erzurum 3,742 km (then great-circle x circuity from
+  # Erzurum to Mersin, ASSUMPTION). CPC length 1,511 km: Interfax, 1 Oct 2025 (excerpt).
+  fixed_km:
+    - {origin: KAZ_centre, link: mc_poti,   km: 3550}
+    - {origin: KAZ_west,   link: mc_poti,   km: 2025}
+    - {origin: KAZ_centre, link: mc_turkey, km: 3742, via: Erzurum}
+    - {origin: KAZ_west,   link: cpc,       km: 1511}
+  circuity: 1.25                   # ASSUMPTION (gateways doc §2.4; sensitivity 1.1 and 1.4)
+  earth_radius_km: 6371.0088       # standard constant: IUGG mean Earth radius (great-circle distances)
+  # Rail cost by class, USD per tonne-km (gateways doc §3.2, derived from the TITR 2026 tariffs, page):
+  #   dry bulk = coal Zhana-Karagandy -> Batumi/Poti 58.59 USD/t / 3,550 km; general = mean of ferrosilicon
+  #   (94.51 / 3,550) and non-ferrous metals (140.28 / 4,669); liquid = LPG Kulsary -> Batumi/Poti 140.06 / 2,025.
+  #   The same rates stand for Russian, Chinese and Iranian rail (limitation, gateways doc §4).
+  rail_usd_per_tkm: {dry_bulk: 0.0165, general: 0.028, liquid_bulk: 0.069}
+  # Cross-check only (gateways doc §3.2): KTZ 2025 freight revenue KZT 2,463,197 million / 288.8 bn t-km, KTZ HKEX
+  # filing https://www1.hkexnews.hk/app/sehk/2026/108706/a134799/sehk26063003561.pdf (page).
+  ktz_check: {revenue_kzt_million: 2463197, tkm_billion: 288.8}
+  # Port handling at the gateway port, USD/t: Ust-Luga coal handling 19.80 USD/t (Nov 2026), Times of Central
+  # Asia, 12 Nov 2026 (excerpt). No figure was found for the other ports; ASSUMPTION: the same 19.80 at every
+  # rail gateway, so that no gateway is favoured by a missing number (sensitivity: Ust-Luga only).
+  handling_usd_per_t: 19.80
+  handling_links: all_rail         # ASSUMPTION (see above); the sensitivity run uses [ru_baltic_rail]
+  # Pipeline tariff (gateways doc §2.4, §3.1): KazTransOil regulated tariff 2026, 4,963.25 KZT per tonne per
+  # 1,000 km (excerpt), converted at currency.kzt_per_usd_2025. The CPC tariff was not found: KazTransOil tariff
+  # x CPC length (ASSUMPTION, gateways doc). Transneft and BTC tariffs: the same rate (ASSUMPTION).
+  # Upper bound (sensitivity): KazTransOil export tariff Kenkiyak-Atyrau 11,300 KZT/t per 1,000 km (excerpt).
+  pipeline_tariff_kzt_per_t_per_1000km: 4963.25
+  pipeline_tariff_upper_kzt: 11300
+  # Caspian crossing (gateways doc §3.4): vessels load only 75-80% (Caspian Policy Center via Times of Central
+  # Asia, excerpt) -> cost x 1/0.775 on the Caspian leg (ASSUMPTION for the split). The leg = great-circle
+  # Aktau -> Baku for every origin (ASSUMPTION); its km are charged at 1/0.775 instead of 1.
+  caspian: {usable_load: 0.775, from: Aktau, to: Baku}
+  # Capacities, Mt per year (gateways doc §3.1, §3.4). Rows count both directions, all countries and classes.
+  capacity_mt:
+    gw_cpc: 72.5                   # source: Interfax, 16 Oct 2025 (excerpt), CPC Kazakh section
+    gw_btc: 2.2                    # source: Daryo, 28 Jan 2025 (excerpt), agreed Kazakh BTC transit
+    gw_titr: 4.5                   # ASSUMPTION: 2024 peak (4.48 Mt) as current capacity (Astana Times, Mar 2026, excerpt)
+  atyrau_samara_bpd: 350000        # source: OilPrice (secondary), nominal capacity; tonnes with pipelines.barrels_per_tonne
+  # Observed flow x headroom (ASSUMPTION, gateways doc §3.4; sensitivity headroom 1.0 / 1.5 / 2.0):
+  observed_capacity:
+    gw_ru_rail: {observed_mt: 21.5, headroom: 1.2}        # Kazakh exports in transit through Russia (KTZ, 2026, excerpt)
+    gw_cn_lyg:  {observed_mt: 5.16, headroom: 1.5}        # China-Kazakhstan Lianyungang base (DKNews, excerpt)
+    gw_ir:      {observed_mt: 5.0,  headroom: 1.5}        # Kazakhstan-Iran 3.5 Mt (Qazinform) + Uzbek cargo via Turkmenistan 1.5 Mt (Eurasianet), both excerpt; ASSUMPTION: the 1.5 Mt is added before the headroom
+  # Scenarios (gateways doc §2.5). closed = chokepoints set to capacity 0 (as the closures of SPEC §4.3);
+  # restricted = the Russian rail restriction below. S5 closes Hormuz and Bab-el-Mandeb completely (ASSUMPTION:
+  # the doc says "Hormuz + Bab-el-Mandeb"; validation B of Phase 4 capped them at observed 2026 levels instead).
+  # S6 = every scenario again with the policy capacities (policy_mt); all changes are measured against S1.
+  scenarios:
+    - {id: S1, name: baseline,                                    closed: [],                   restricted: false}
+    - {id: S2, name: Bosporus closed,                             closed: [bosporus],           restricted: false}
+    - {id: S3, name: Russian rail restricted (dry bulk -97%),     closed: [],                   restricted: true}
+    - {id: S4, name: Hormuz closed,                               closed: [ormuz],              restricted: false}
+    - {id: S5, name: Hormuz + Bab-el-Mandeb + Russian rail restricted, closed: [ormuz, babalmandab], restricted: true}
+  policy_mt: {gw_titr: 10, gw_btc: 7}   # source: Caliber (2027 Middle Corridor target), S&P Global (Kazakh BTC target), excerpt
+  restriction:                     # scenario 3: Russian rail capacity -97% for dry bulk
+    group: gw_ru_rail
+    class: dry_bulk
+    cut: 0.97                      # source: Times of Central Asia (excerpt): Kazakh coal transit to Europe via Russia 1 Mt -> 0.03 Mt, Aug -> Oct 2026
+    row: gw_ru_rail_dry            # a dry-bulk-only row on the Russian rail links; capacity = (1 - cut) x gw_ru_rail capacity
+  # Observed 2025 volumes for the validation (gateways doc §2.6, §3.1, §3.4; all excerpt).
+  observed_2025_mt:
+    cpc_kaz_oil: 64.8              # Kazakh Energy Ministry via Times of Central Asia
+    atyrau_samara: 9.2             # same
+    btc_kaz_oil: 1.263             # KazTransOil, 16 Jan 2026
+    titr_total: 4.12               # Astana Times, Mar 2026 (all TITR cargo, incl. transit of other countries)
+    ru_rail_kaz_exports: 21.5      # KTZ, 2026
+    ru_ports_kaz_coal: 11.7        # Times of Central Asia, 12 Nov 2026 (coal to third countries via Russian ports)
+    lianyungang: 5.16              # DKNews
+    iran_kaz: 3.5                  # Qazinform
+    iran_uzb: 1.5                  # Eurasianet
+  # Container rates for the general-cargo sensitivity (gateways doc §3.3): USD per FEU, Xi'an -> Alyat/Baku.
+  # tonnes per FEU = 2 x 9.83 t per loaded TEU (costs.shipping_cost_per_tonne_nm comment, Eurostat);
+  # km = great-circle Xi'an -> Baku x circuity (ASSUMPTION).
+  container_usd_per_feu: {june_2026: [6450, 6900], aug_2025: [5600, 5700]}  # TCRC via Georgia Today; Argus via index1520 (excerpt)
+  tonnes_per_feu: 19.66
+  sensitivity:
+    headroom: [1.0, 1.5, 2.0]      # source: gateways doc §4 (gw_titr uses titr_total x headroom in these runs, ASSUMPTION)
+    circuity: [1.1, 1.4]           # source: gateways doc §2.4
+    atyrau_samara: [0.7, 1.3]      # source: gateways doc §3.1 (+-30%)
+
 passage_groups:
   se_asian_straits: [malacca, sunda]   # sunda = PortWatch Sunda + Lombok
 

@@ -98,11 +98,12 @@ EIA gives **capacity, not spare capacity**. The page does not say how much of th
 | capacity.percentile | 99 | percentile of daily tonnes | — | SPEC.md §3.4 default | — | **ASSUMPTION** |
 | capacity window | 2019-01-01 to 2023-10-31 | dates | — | SPEC.md §3.4 | — | SPEC |
 | capacity.field | PortWatch `capacity` | t per day | daily estimated cargo tonnes | [IMF PortWatch, Daily Chokepoints Data](https://portwatch.imf.org/) | 2019-01-01 to 2026-11-29 | page (API, cached in data/raw/) |
-| scale factor s | 1.2356 | — | observed 3,858 Mt / modeled 3,122 Mt (Malacca + Suez + Panama; pipelines kept at their capacity, so s is found by repeating s ← s × observed / modeled) | computed (SPEC §3.4) | pre-crisis window | computed, **in-sample** |
-| Panama friction f | 2.64 | USD/t on every route through Panama | modeled baseline Panama flow 322.6 Mt vs target 321.7 Mt | computed by bisection (SPEC §3.7) | pre-crisis window | computed, **in-sample** |
+| scale factor s | 1.2624 | — | observed 3,858 Mt / modeled 3,056 Mt (Malacca + Suez + Panama; pipelines and, since Phase 4c, the Central Asian gateway rows kept at their capacity, so s is found by repeating s ← s × observed / modeled) | computed (SPEC §3.4) | pre-crisis window | computed, **in-sample** |
+| Panama friction f | 2.88 | USD/t on every route through Panama | modeled baseline Panama flow 323.2 Mt vs target 321.7 Mt | computed by bisection (SPEC §3.7) | pre-crisis window | computed, **in-sample** |
 | calibration.panama_friction search interval, tolerance, steps | [0, 100], 0.5 Mt, 40 | USD/t, Mt, steps | — | — | — | **ASSUMPTION** |
+| fit_second_reference | Bosporus, 2024-01-01 to 2024-12-31 | dates | observed 2024: 433.4 Mt (2019–23 mean 436.5 Mt); modeled 459.2 Mt (ratio 1.06 and 1.05) | human decision before Phase 4c (demand is BACI 2024; the 2019–23 mean includes years when Ukraine's sea exports were disrupted) | 2024 | human decision; reporting only (not used to calibrate) |
 
-s and f are the only numbers fitted to data, and both are fitted to the pre-crisis baseline only. The 2024 Red Sea and 2026 Hormuz / Bab-el-Mandeb validations use no fitted number, so they are out-of-sample tests. The LP flow moves in steps, so f stops at the closest step: 322.6 Mt, 0.9 Mt above the target.
+s and f are the only numbers fitted to data, and both are fitted to the pre-crisis baseline only. The 2024 Red Sea and 2026 Hormuz / Bab-el-Mandeb validations use no fitted number, so they are out-of-sample tests. The LP flow moves in steps, so f stops at the closest step: 323.2 Mt, 1.5 Mt above the target.
 
 ## 6. Demand
 
@@ -112,7 +113,9 @@ s and f are the only numbers fitted to data, and both are fitted to the pre-cris
 | quantity_cleaning.min_tonnes | 1,000,000 | t per flow | — | — | — | **ASSUMPTION** |
 | not_seaborne | ["2716", "71"] (electricity; precious stones, metals, jewellery) | HS code | HS 71: 0.58 Mt but 0.735 tn USD of kept demand (4.9% of value) | human decision after Checkpoint 3 (2716) and Checkpoint 4 (71: travels by air) | — | **ASSUMPTION** (2716, accepted) / human decision (71) |
 | energy_reporting | ["27"] | HS prefix | — | human decision after Checkpoint 3 | — | human decision |
-| land_pairs.continental_europe | MDA, BLR, ALB, BIH, MNE, MKD, SRB, CHE, NOR (+ the EU members of land_pairs.eu) | ISO3 | removes 408 more sea country pairs: 63.7 Mt, 182.6 bn USD (BACI, before s), e.g. NOR → POL 13.4 Mt, NOR → ITA 5.4 Mt; kept demand 10.14 bn t, 13.96 tn USD. Ukraine removed from the list after the Checkpoint 4b follow-ups (58 pairs, 50.6 Mt back in the model, e.g. UKR → ESP 12.8 Mt). Norway kept for now: NOR → POL is 78% crude oil (HS 2709, 10.43 Mt) and only 1.5% gas (HS 2711, 0.20 Mt) in BACI 2024 — not mainly Baltic Pipe gas; reported to the human | human decision after Checkpoint 4b; Ukraine removed and Norway kept by human decision after the Checkpoint 4b follow-ups (the Western Balkans list is ours; BACI has no Kosovo code) | — | **ASSUMPTION** (human decision) |
+| land_pairs.continental_europe | MDA, BLR, ALB, BIH, MNE, MKD, SRB, CHE (+ the EU members of land_pairs.eu) | ISO3 | trade removed by this rule only: 0.23% of world BACI tonnes, 0.86% of value (BACI 2024, before s). Ukraine removed after the Checkpoint 4b follow-ups (58 pairs, 50.6 Mt back in the model, e.g. UKR → ESP 12.8 Mt). Norway removed before Phase 4c: NOR → POL (13.36 Mt) is 78% crude oil (HS 2709, 10.43 Mt), HS 2517 1.57 Mt and only 1.5% gas (HS 2711, 0.20 Mt) — carried by tanker, not Baltic Pipe gas | human decision after Checkpoint 4b; Ukraine removed after the Checkpoint 4b follow-ups and Norway removed before Phase 4c, both by human decision (the Western Balkans list is ours; BACI has no Kosovo code) | — | **ASSUMPTION** (human decision) |
+| land_pairs.central_asia | KAZ, UZB, KGZ, TJK, TKM with CHN, RUS | ISO3 | 16 country pairs with trade, 0.72% of world tonnes (0.24% removed by this rule alone); largest TKM → CHN 19.0 Mt, 99% HS 27 (pipeline gas) | gateways doc §2.1 ("Trade with China, Russia and neighbours stays excluded"); the rule for UZB/TKM–CHN and UZB/TJK/TKM–RUS is ours | — | **ASSUMPTION** (listed at Checkpoint 4c) |
+| Inland-to-inland pairs (Phase 4c) | dropped | — | 3.12 Mt, 1.28 bn USD (e.g. KAZ ↔ UZB) | ours: such trade never reaches the sea | — | **ASSUMPTION** (listed at Checkpoint 4c) |
 | commodity_classes, dry-bulk refinements | 13 HS codes (see `config.yaml`) | — | — | — | — | **ASSUMPTION** |
 | Country split weights (USA, CAN, RUS, CHN, IND, MEX, SAU, ARE, FRA) | `data/processed/country_to_region.csv` | share of the country's port tonnes | 2024 port export / import tonnes | [IMF PortWatch, Daily Ports Data](https://portwatch.imf.org/) | 2024 (annual) | page (API) |
 
@@ -130,7 +133,8 @@ s and f are the only numbers fitted to data, and both are fitted to the pre-cris
 | log rule (robustness note only) | log-distance of the average shadow price to the rerouting premium vs the penalty | — | — | Checkpoint 4b rule, kept as `classification_log_rule` | — | **ASSUMPTION** |
 | scenarios.auto_cap.threshold_pct | 20 | % change vs cap reference | — | human decision after Checkpoint 4b | — | human decision |
 | scenarios.auto_cap.never_capped | Suez, Cape of Good Hope, Southeast Asian straits (Malacca, Sunda) | — | — | human decision after Checkpoint 4b ("the ones being compared") | — | human decision |
-| incidence.provisional | KAZ, KGZ, TJK, TKM, UZB, ARM | ISO3 | — | human decision after Checkpoint 4b (until Phase 4c is done) | — | human decision |
+| incidence.provisional | KAZ, KGZ, TJK, TKM, UZB, ARM | ISO3 | — | human decision after Checkpoint 4b (until Phase 4c is done); set to False after Phase 4c is approved, column kept (human decision after the Checkpoint 4b follow-ups) | — | human decision |
+| index clipping | clip to [0, 1]; flag `index_clipped` when the raw index is outside [−0.01, 1.01]; empty when Δ social cost < 1 million USD (also when negative) | — | e.g. 49.5-percentile run, Malacca closure: rerouting 6.22 bn, net lost trade −0.21 bn, raw index −0.035 | ours (Phase 4c), replaces the approved error rule; see [model.md](model.md) §1 | — | **ASSUMPTION** (listed at Checkpoint 4c) |
 | sensitivity.lost_trade_factors | 0.25, 0.75, 1.0 | — | — | SPEC §4.8 (±50%) + human decision after Checkpoint 4 (1.0) | — | SPEC / human decision |
 | sensitivity.factor | 0.5 | ± share | also applied to each class's freight rate (×0.5 / ×1.5 of the central value), in addition to the sourced [low, high] range | SPEC.md §4.8; per-class freight runs by human decision after the Checkpoint 4b follow-ups | — | SPEC / human decision |
 | sensitivity.percentile_cap | 100 | percentile | 99 × 1.5 = 148.5 is not a percentile | — | — | **ASSUMPTION** |
@@ -142,3 +146,49 @@ s and f are the only numbers fitted to data, and both are fitted to the pre-cris
 |---|---|---|---|---|---|---|
 | currency.kzt_per_usd_2025 | 521.59 | KZT per USD | row "1 US DOLLAR", column "2025": "521.59"; note in the file: "The average exchange rate for the period is calculated as the arithmetic average for the working days of the period." | [National Bank of Kazakhstan, "Official exchange rates, 2025"](https://nationalbank.kz/file/download/115791), linked from ["Official Foreign Exchange Rates on average for the period"](https://nationalbank.kz/en/news/oficialnye-kursy) (file published 05.01.2026) | calendar 2025 (average of working days) | file (cached at `data/raw/nbk/official_rates_average_2025.xlsx`) |
 | (check) NBK macroeconomic survey | not used | KZT per USD | "521.6" in the 2025 column of the table "USD/KZT exchange rate, average for the year" | [National Bank of Kazakhstan, Macroeconomic survey (November 2026 results)](https://nationalbank.kz/en/news/macrosurvey/rubrics/2210) | 2025 | page |
+
+## 9. Central Asian gateways (`central_asia`, SPEC Phase 4c)
+
+Most figures come from the human's specification [central_asia_gateways.md](central_asia_gateways.md) ("the gateways doc", compiled 2026-12-05). The coding agent did not reopen those sources. The "How read" column keeps the doc's own status:
+- **doc: page** — read by the doc's author from the source itself.
+- **doc: excerpt** — a search excerpt of the page.
+- **doc: secondary** — a third-party outlet.
+
+Coordinates and distances were added by the coding agent.
+
+| Parameter | Value used | Unit | Exact number found | Source | Date | How read |
+|---|---|---|---|---|---|---|
+| inland_nodes | INL_KAZ, INL_UZB, INL_KGZ, INL_TJK, INL_TKM, INL_ARM | — | — | gateways doc §2.1; SPEC §4.6 (Armenia) | — | human decision |
+| origins.KAZ_west (liquid bulk) | Atyrau 47.11667, 51.88333 | lat, lon | 47°07′00″N 51°53′00″E | [Wikipedia, Atyrau](https://en.wikipedia.org/wiki/Atyrau) | — | page (2026-12-06) |
+| origins.KAZ_centre (dry bulk, general) | Karaganda 49.80278, 73.10556 | lat, lon | 49°48′10″N 73°06′20″E | [Wikipedia, Karaganda](https://en.wikipedia.org/wiki/Karaganda) | — | page (2026-12-06) |
+| origins of UZB, KGZ, TJK, TKM, ARM | capitals: Tashkent, Bishkek, Dushanbe, Ashgabat, Yerevan | lat, lon | `capitalCity`, `latitude`, `longitude` | World Bank country API (`data/raw/gdp/countries_page1.json`) | — | file |
+| places.Erzurum, places.Xian | 39.90861, 41.27694; 34.26111, 108.94222 | lat, lon | 39°54′31″N 41°16′37″E; 34°15′40″N 108°56′32″E | [Wikipedia, Erzurum](https://en.wikipedia.org/wiki/Erzurum); [Wikipedia, Xi'an](https://en.wikipedia.org/wiki/Xi%27an) | — | page (2026-12-06) |
+| ports (Novorossiysk, Ust-Luga, Poti, Mersin, Ceyhan, Lianyungang, Bandar Abbas, Aktau, Baku) | PortWatch port ids and coordinates | — | Ceyhan = PortWatch "Botas" (port162), the BOTAŞ terminal | IMF PortWatch ports database (`data/processed/ports.csv`) | — | file; Botas = Ceyhan **ASSUMPTION** |
+| fixed_km: Karaganda → Poti | 3,550 | km | Zhana-Karagandy → Batumi/Poti 3,550 km | [TITR wagon cargo tariffs 2026](https://middlecorridor.com/images/tariffs/2026/6-en-fix.pdf) | 2026 | doc: page |
+| fixed_km: Atyrau → Poti | 2,025 | km | Kulsary → Batumi/Poti 2,025 km | same | 2026 | doc: page; Kulsary for Atyrau **ASSUMPTION** |
+| fixed_km: Karaganda → Mersin | 3,742 + great circle Erzurum → Mersin × circuity (= 4,582 km) | km | Zhana-Karagandy → Kars → Erzurum 3,742 km | same | 2026 | doc: page; extension **ASSUMPTION** |
+| fixed_km: Atyrau → Novorossiysk (CPC) | 1,511 | km | CPC length 1,511 km | Interfax, 1 Oct 2025 (gateways doc §3.1) | 2025 | doc: excerpt |
+| circuity | 1.25 (sensitivity 1.1, 1.4) | × great circle | — | gateways doc §2.4 | — | **ASSUMPTION** |
+| earth_radius_km | 6,371.0088 | km | IUGG mean Earth radius | standard constant | — | constant |
+| rail_usd_per_tkm.dry_bulk | 0.0165 | USD per t-km | coal 58.59 USD/t / 3,550 km | TITR tariffs 2026 (gateways doc §3.2) | 2026 | doc: page (derived) |
+| rail_usd_per_tkm.general | 0.028 | USD per t-km | mean of ferrosilicon 94.51 / 3,550 and non-ferrous metals 140.28 / 4,669 | same | 2026 | doc: page (derived) |
+| rail_usd_per_tkm.liquid_bulk | 0.069 | USD per t-km | LPG 140.06 USD/t / 2,025 km | same | 2026 | doc: page (derived); used for Russian, Chinese and Iranian rail too (**ASSUMPTION**, gateways doc §4) |
+| ktz_check (check only) | 8.53 KZT = 0.0164 USD per t-km | — | KTZ 2025 freight revenue KZT 2,463,197 million / 288.8 bn t-km | [KTZ HKEX filing](https://www1.hkexnews.hk/app/sehk/2026/108706/a134799/sehk26063003561.pdf) | 2025 | doc: page; agrees with the TITR coal rate (0.0165) |
+| handling_usd_per_t | 19.80 at every rail gateway port (sensitivity: Ust-Luga only) | USD/t | Ust-Luga coal handling 19.80 USD/t | Times of Central Asia, 12 Nov 2026 (gateways doc §3.4) | Nov 2026 | doc: excerpt; use at every port **ASSUMPTION** |
+| pipeline_tariff_kzt_per_t_per_1000km | 4,963.25 (= 9.516 USD/t per 1,000 km; CPC 1,511 km → 14.38 USD/t) | KZT/t per 1,000 km | 4,963.25 | [KazTransOil tariffs](https://kaztransoil.kz/en/to_customers/tariffs/tariffs_for_oil_transportation_sevices) | 2026 | doc: excerpt; also for CPC, Transneft and BTC (**ASSUMPTION**; CPC tariff not found) |
+| pipeline_tariff_upper_kzt (sensitivity) | 11,300 | KZT/t per 1,000 km | Kenkiyak–Atyrau export tariff | Interfax, 20 May 2025 | 2025 | doc: excerpt |
+| caspian.usable_load | 0.775 (Caspian km × 1/0.775; Aktau → Baku great circle 389 km) | share of capacity | 75–80% | Caspian Policy Center via Times of Central Asia | 2026 | doc: excerpt; the split and the Aktau → Baku leg **ASSUMPTION** |
+| capacity gw_cpc | 72.5 | Mt/yr | CPC capacity, Kazakh section | Interfax, 16 Oct 2025 | 2025 | doc: excerpt |
+| capacity gw_btc | 2.2 (policy 7) | Mt/yr | agreed Kazakh BTC transit; target 7 | Daryo, 28 Jan 2025; S&P Global | 2025 | doc: excerpt |
+| capacity gw_titr (Middle Corridor, Poti + Türkiye) | 4.5 (policy 10) | Mt/yr | 4.48 Mt in 2024 (peak), 4.12 Mt in 2025; 2027 target 10 | Astana Times, Mar 2026; Caliber | 2024–2027 | doc: excerpt; 2024 peak as capacity **ASSUMPTION** |
+| atyrau_samara_bpd | 350,000 → 17.43 Mt/yr (sensitivity ±30%) | b/d | ~350,000 b/d nominal | OilPrice | — | doc: secondary |
+| observed_capacity gw_ru_rail | 21.5 × 1.2 = 25.8 | Mt/yr | Kazakh exports in transit through Russia 21.5 Mt (2025) | KTZ, 2026 | 2025 | doc: excerpt; headroom **ASSUMPTION** |
+| observed_capacity gw_cn_lyg | 5.16 × 1.5 = 7.74 | Mt/yr | Lianyungang base 5.16 Mt | DKNews | 2025 | doc: excerpt; headroom **ASSUMPTION** |
+| observed_capacity gw_ir | (3.5 + 1.5) × 1.5 = 7.5 | Mt/yr | Kazakhstan–Iran 3.5 Mt; Uzbek cargo via Turkmenistan into Iran 1.5 Mt | Qazinform; Eurasianet | 2025 | doc: excerpt; headroom and adding the 1.5 Mt first **ASSUMPTION** |
+| sensitivity.headroom | 1.0, 1.5, 2.0 (also sets gw_titr = 4.12 × headroom) | × observed flow | — | gateways doc §4 | — | doc; gw_titr in these runs **ASSUMPTION** |
+| restriction.cut (S3, S5) | 0.97 on dry bulk of the Russian rail links | share | Kazakh coal transit to Europe via Russia 1 Mt → 0.03 Mt, Aug → Oct 2026 | Times of Central Asia | 2026 | doc: excerpt; a dry-bulk row at 3% of gw_ru_rail **ASSUMPTION** |
+| scenarios (S1–S5, S6 = policy) | S5 closes Hormuz and Bab-el-Mandeb completely | — | — | gateways doc §2.5 | — | doc; capacity 0 in S5 **ASSUMPTION** |
+| observed_2025_mt (validation only) | CPC 64.8; Atyrau–Samara 9.2; BTC 1.263; TITR 4.12; Russian rail 21.5 (coal via Russian ports 11.7); Lianyungang 5.16; Iran 3.5 (KAZ) + 1.5 (UZB) | Mt | — | gateways doc §3.1, §3.4 (Kazakh Energy Ministry via Times of Central Asia; KazTransOil; Astana Times; KTZ; DKNews; Qazinform; Eurasianet) | 2025 | doc: excerpt |
+| container_usd_per_feu (sensitivity) | 6,450–6,900 (June 2026); 5,600–5,700 (Aug 2025) | USD per FEU | Xi'an → Alyat/Baku | TCRC via Georgia Today; Argus via index1520 | 2025–2026 | doc: excerpt (secondary) |
+| tonnes_per_feu | 19.66 | t per FEU | 2 × 9.83 t per loaded TEU | Eurostat (§1 above) | 2023 | file |
+| container rail rate (sensitivity, general cargo) | mid-price / 19.66 / (great circle Xi'an → Baku × circuity) | USD per t-km | — | computed | — | computed; method **ASSUMPTION** |

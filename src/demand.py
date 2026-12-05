@@ -38,8 +38,9 @@ Steps
      - the two countries share a land border (CEPII Gravity contig = 1), or
      - both are in the EU, or
      - both are in the Eurasian Economic Union (EAEU), or
-     - both are in continental Europe (the EU members plus Moldova, Ukraine,
-       Belarus, the Western Balkans, Switzerland and Norway).
+     - both are in continental Europe (the EU members plus Moldova, Belarus,
+       the Western Balkans and Switzerland), or
+     - one is a Central Asian country and the other is China or Russia (Phase 4c).
    Trade of these pairs goes mostly by road, rail or pipeline.
    A few neighbours trade port-to-port by sea (land_pairs.sea_exceptions,
    e.g. India - China across the Himalayas); they are kept.
@@ -49,7 +50,12 @@ Steps
        tonnes(r, s, g) = sum over country pairs (a, b) of  tonnes(a, b, g) x we(a, r) x wi(b, s)
    Most countries have one region with weight 1; split countries have several
    regions whose weights add up to 1, so no tonne is lost or created.
+6b. Phase 4c: Kazakhstan, Uzbekistan, Kyrgyzstan, Tajikistan, Turkmenistan and
+   Armenia get their own inland node (INL_KAZ, ...; config central_asia.inland_nodes)
+   instead of the Black Sea region. They reach the sea through land gateways (gateways.py).
 7. Drop pairs inside one region (r = s): no long sea voyage, no chokepoint.
+   Also drop pairs between two inland nodes (e.g. INL_KAZ -> INL_TJK): they have no
+   sea leg; before Phase 4c both were in BLACK, so this trade was already left out.
 8. Write data/processed/demand.csv:
        o, d, class, energy, crude, tonnes, value_usd, value_per_tonne_usd
    and data/processed/demand_countries.csv (the same, before summing over
@@ -72,7 +78,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 RULES = {"contiguous": "land border (Gravity contig = 1)",
          "intra_eu": "both in the EU",
          "intra_eaeu": "both in the EAEU",
-         "continental_europe": "both in continental Europe"}
+         "continental_europe": "both in continental Europe",
+         "central_asia_land": "Central Asia with China or Russia"}
 KEYS = ["class", "energy", "crude"]  # what one demand row is split by, besides its countries or regions
 GENERAL = "general"
 
@@ -249,11 +256,23 @@ def flag_land_pairs(pairs: pd.DataFrame, contig: pd.DataFrame, land: dict) -> pd
         contiguous=[(a, b) in borders for a, b in zip(pairs["iso3_o"], pairs["iso3_d"])],
         intra_eu=pairs["iso3_o"].isin(land["eu"]) & pairs["iso3_d"].isin(land["eu"]),
         intra_eaeu=pairs["iso3_o"].isin(land["eaeu"]) & pairs["iso3_d"].isin(land["eaeu"]),
-        continental_europe=pairs["iso3_o"].isin(europe) & pairs["iso3_d"].isin(europe))
+        continental_europe=pairs["iso3_o"].isin(europe) & pairs["iso3_d"].isin(europe),
+        central_asia_land=central_asia_land(pairs, land))
     if not land["contiguous"]:
         flagged["contiguous"] = False
     flagged["land"] = flagged[list(RULES)].any(axis=1)
     return flagged
+
+
+def central_asia_land(pairs: pd.DataFrame, land: dict) -> pd.Series:
+    """
+    Phase 4c (gateways doc §2.1): trade of the Central Asian countries with China and Russia is land
+    trade (rail, pipelines), also where they share no border (e.g. Turkmenistan -> China pipeline gas).
+    """
+    rule = land.get("central_asia") or {}
+    countries, partners = set(rule.get("countries") or []), set(rule.get("partners") or [])
+    a, b = pairs["iso3_o"], pairs["iso3_d"]
+    return (a.isin(countries) & b.isin(partners)) | (a.isin(partners) & b.isin(countries))
 
 
 def land_rule_table(pairs: pd.DataFrame, world_t: float, world_v: float) -> pd.DataFrame:
@@ -297,6 +316,22 @@ def to_region_pairs(pairs: pd.DataFrame, mapping: pd.DataFrame) -> pd.DataFrame:
     for column in ("tonnes", "value_usd", "tonnes_imputed"):
         shared[column] = shared[column] * share
     return shared
+
+
+def with_inland_nodes(mapping: pd.DataFrame, config: dict) -> pd.DataFrame:
+    """Phase 4c: each Central Asian country (and Armenia) gets its own inland node, weight 1, instead of BLACK."""
+    nodes = (config.get("central_asia") or {}).get("inland_nodes") or {}
+    if not nodes:
+        return mapping
+    inland = pd.DataFrame({"iso3": list(nodes), "region": list(nodes.values()), "weight_export": 1.0,
+                           "weight_import": 1.0, "landlocked": True, "note": "Phase 4c inland node"})
+    return pd.concat([mapping[~mapping["iso3"].isin(nodes)], inland], ignore_index=True)
+
+
+def kept_rows(shared: pd.DataFrame, config: dict) -> pd.Series:
+    """True for region pairs kept in the model: different regions, and not two inland nodes."""
+    nodes = set(((config.get("central_asia") or {}).get("inland_nodes") or {}).values())
+    return (shared["o"] != shared["d"]) & ~(shared["o"].isin(nodes) & shared["d"].isin(nodes))
 
 
 def demand_table(shared: pd.DataFrame) -> pd.DataFrame:
@@ -409,13 +444,16 @@ def print_summary(trade: pd.DataFrame, dropped: pd.DataFrame, median: pd.Series,
     intra = shared[shared["o"] == shared["d"]]
     print(f"\nIntra-region trade dropped (after land rules): {pct(intra['tonnes'].sum(), world_t)} of "
           f"world tonnes, {pct(intra['value_usd'].sum(), world_v)} of value")
+    inland = shared[(shared["o"] != shared["d"]) & ~shared["kept"]]
+    print(f"Trade between two inland nodes dropped (Phase 4c): {inland['tonnes'].sum() / 1e6:.2f} Mt, "
+          f"{inland['value_usd'].sum() / 1e9:.2f} bn USD")
     print(f"\nKEPT IN THE MODEL: {demand['tonnes'].sum() / 1e9:.2f} billion t = "
           f"{pct(demand['tonnes'].sum(), world_t)} of world tonnes;  "
           f"{demand['value_usd'].sum() / 1e12:.2f} trillion USD = {pct(demand['value_usd'].sum(), world_v)} of value")
-    kept_imputed = shared.loc[shared["o"] != shared["d"], "tonnes_imputed"].sum()
+    kept_imputed = shared.loc[shared["kept"], "tonnes_imputed"].sum()
     print(f"  of the kept tonnes, imputed: {pct(kept_imputed, demand['tonnes'].sum())}")
     totals = pair_totals(demand)
-    print(f"Region pairs with demand: {len(totals)} of 756; (pair, class) rows: {len(demand)}")
+    print(f"Region pairs with demand: {len(totals)}; (pair, class) rows: {len(demand)}")
     print_classes(trade, demand)
     energy = demand[demand["energy"]]
     print(f"\nEnergy (HS 27 except electricity; reporting only): {energy['tonnes'].sum() / 1e9:.2f} billion t = "
@@ -461,13 +499,13 @@ def build_demand(prepared: dict, config: dict) -> dict:
     dropped, trade = trade[not_cargo], trade[~not_cargo]
     pairs = flag_land_pairs(country_pairs(trade, prepared["codes"]),
                             pd.read_csv(processed / "contig_pairs.csv"), config["land_pairs"])
-    shared = to_region_pairs(pairs[~pairs["land"]],
-                             pd.read_csv(processed / "country_to_region.csv", keep_default_na=False))
+    mapping = with_inland_nodes(pd.read_csv(processed / "country_to_region.csv", keep_default_na=False), config)
+    shared = to_region_pairs(pairs[~pairs["land"]], mapping)
     if abs(shared["tonnes"].sum() - pairs.loc[~pairs["land"], "tonnes"].sum()) > 1e-6 * pairs["tonnes"].sum():
         raise RuntimeError("Tonnes were lost or created when sharing countries out to regions")
-    countries = shared.loc[shared["o"] != shared["d"],
-                           ["o", "d"] + KEYS + ["iso3_o", "iso3_d", "tonnes", "value_usd"]]
-    return {"demand": demand_table(shared), "countries": countries, "trade": trade,
+    shared["kept"] = kept_rows(shared, config)
+    countries = shared.loc[shared["kept"], ["o", "d"] + KEYS + ["iso3_o", "iso3_d", "tonnes", "value_usd"]]
+    return {"demand": demand_table(shared[shared["kept"]]), "countries": countries, "trade": trade,
             "dropped": dropped, "pairs": pairs, "shared": shared}
 
 

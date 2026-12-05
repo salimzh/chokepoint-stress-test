@@ -58,8 +58,16 @@ and both parts are normally ≥ 0.
 - 100% means the whole cost is lost trade: there is no other route (non-substitutable).
 - **Class:** non-substitutable when the index is above 0.5 (`classification.threshold`), substitutable otherwise.
 - **Borderline:** the index is within 5 percentage points of the threshold, i.e. between 0.45 and 0.55 (`classification.borderline_band`). These results are flagged in every table (column `borderline`) because a small change in the inputs could flip the class.
-- **Empty (NaN):** when |Δ social cost| is below 1 million USD, the scenario changes almost nothing and the index is not defined.
-- **Clipping:** the LP solver works with a small tolerance, so the index can come out a little below 0 or above 1. Values between −0.01 and 1.01 are clipped to [0, 1]; anything further out stops the program with an error, because it would mean a mistake in the split.
+- **Empty (NaN):** when Δ social cost is below 1 million USD, the index is not defined: the scenario changes almost nothing, or it makes the world better off (for example a Phase 4c policy run that adds capacity). The index is the share of a *cost*, so it needs a cost.
+- **Clipping:** the index is clipped to [0, 1]. The LP solver works with a small tolerance, so the index can come out a little below 0 or above 1 (between −0.01 and 1.01). Until Phase 4c anything further out stopped the program, as a sign of a mistake in the split. Since Phase 4c such values are **real** whenever capacity rows already bind at baseline:
+  - the Central Asian gateways bind at baseline (CPC, Middle Corridor, Iran);
+  - so does the 49.5-percentile sensitivity run, where Hormuz, Bab-el-Mandeb and Gibraltar bind.
+
+  A closure can then free room on such a row:
+  - Trade that was not shipped at baseline is now shipped, so **net lost trade < 0**. Example: in the 49.5-percentile run, closing Malacca sends other trade round the Cape. That frees Bab-el-Mandeb and Suez for 9 Mt of Gulf → western-Mediterranean dry bulk that was unserved at baseline. Result: rerouting 6.22 bn, net lost trade −0.21 bn, raw index −0.035.
+  - Or trade is shipped more cheaply, so **rerouting < 0**.
+
+  These results are clipped and flagged in a column `index_clipped` (sensitivity: `clipped_<chokepoint>`) instead of stopping the program. This change was not approved in advance: it is an open question at Checkpoint 4c.
 
 ### Example: Hormuz closed (results of the Checkpoint 4b follow-ups)
 

@@ -1,0 +1,75 @@
+row,capacity_Mt,flow_Mt,utilisation,shadow_price_usd_per_t,scenario
+gw_cpc,72.5,72.5,1.0,4.046713774705477,S1 baseline
+gw_btc,2.2,0.0,0.0,0.0,S1 baseline
+gw_titr,4.5,4.500000000000003,1.0000000000000007,5.83446181744182,S1 baseline
+gw_atyrau_samara,17.42837653478854,9.620976350163698,0.5520294062363984,0.0,S1 baseline
+gw_ru_rail,25.8,25.106435721933977,0.9731176636408517,0.0,S1 baseline
+gw_cn_lyg,7.74,1.7430484479443134,0.2252000578739423,0.0,S1 baseline
+gw_ir,7.5,7.5,1.0,23.494767608839112,S1 baseline
+gw_cpc,72.5,8.157721392594167,0.11252029507026437,0.0,S2 Bosporus closed
+gw_btc,2.2,2.2,1.0,278.8714392760156,S2 Bosporus closed
+gw_titr,4.5,4.500000000000002,1.0000000000000004,115.91375511774734,S2 Bosporus closed
+gw_atyrau_samara,17.42837653478854,17.42837653478854,1.0,266.83124320720896,S2 Bosporus closed
+gw_ru_rail,25.8,25.79999999999999,0.9999999999999996,93.00981382595532,S2 Bosporus closed
+gw_cn_lyg,7.74,7.740000000000006,1.0000000000000009,24.430568846460574,S2 Bosporus closed
+gw_ir,7.5,7.5,1.0,119.10918567071108,S2 Bosporus closed
+gw_cpc,72.5,72.5,1.0,4.046713774705477,S3 Russian rail restricted (dry bulk -97%)
+gw_btc,2.2,0.0,0.0,0.0,S3 Russian rail restricted (dry bulk -97%)
+gw_titr,4.5,4.499999999999998,0.9999999999999996,37.995086987676984,S3 Russian rail restricted (dry bulk -97%)
+gw_atyrau_samara,17.42837653478854,9.620976350163698,0.5520294062363984,0.0,S3 Russian rail restricted (dry bulk -97%)
+gw_ru_rail,25.8,18.537586723537814,0.7185111133154192,0.0,S3 Russian rail restricted (dry bulk -97%)
+gw_cn_lyg,7.74,4.544128397523807,0.5870966921865384,0.0,S3 Russian rail restricted (dry bulk -97%)
+gw_ir,7.5,7.500000000000001,1.0000000000000002,41.8788725980198,S3 Russian rail restricted (dry bulk -97%)
+gw_ru_rail_dry,0.7740000000000007,0.7740000000000007,1.0,46.790934763694395,S3 Russian rail restricted (dry bulk -97%)
+gw_cpc,72.5,72.5,1.0,4.046713774705477,S4 Hormuz closed
+gw_btc,2.2,0.0,0.0,0.0,S4 Hormuz closed
+gw_titr,4.5,4.500000000000003,1.0000000000000007,33.932494207568155,S4 Hormuz closed
+gw_atyrau_samara,17.42837653478854,9.607565411593551,0.5512599175497512,0.0,S4 Hormuz closed
+gw_ru_rail,25.8,25.8,1.0,24.031589305242633,S4 Hormuz closed
+gw_cn_lyg,7.74,3.030359354700232,0.3915192964728982,0.0,S4 Hormuz closed
+gw_ir,7.5,2.4723537592900935,0.3296471679053458,0.0,S4 Hormuz closed
+gw_cpc,72.5,72.5,1.0,4.046713774705477,S5 Hormuz + Bab-el-Mandeb + Russian rail restricted
+gw_btc,2.2,0.0,0.0,0.0,S5 Hormuz + Bab-el-Mandeb + Russian rail restricted
+gw_titr,4.5,4.499999999999999,0.9999999999999998,55.385929615980984,S5 Hormuz + Bab-el-Mandeb + Russian rail restricted
+gw_atyrau_samara,17.42837653478854,9.607565411593551,0.5512599175497512,0.0,S5 Hormuz + Bab-el-Mandeb + Russian rail restricted
+gw_ru_rail,25.8,20.7487023672697,0.8042132700492133,0.0,S5 Hormuz + Bab-el-Mandeb + Russian rail restricted
+gw_cn_lyg,7.74,7.7399999999999975,0.9999999999999997,1.8687584214605977,S5 Hormuz + Bab-el-Mandeb + Russian rail restricted
+gw_ir,7.5,2.4723537592900935,0.3296471679053458,0.0,S5 Hormuz + Bab-el-Mandeb + Russian rail restricted
+gw_ru_rail_dry,0.7740000000000007,0.7740000000000008,1.0000000000000002,60.817474252681166,S5 Hormuz + Bab-el-Mandeb + Russian rail restricted
+gw_cpc,72.5,72.5,1.0,4.046713774705477,S6.1 policy + baseline
+gw_btc,7.0,0.0,0.0,0.0,S6.1 policy + baseline
+gw_titr,10.0,10.000000000000004,1.0000000000000004,4.041934154561716,S6.1 policy + baseline
+gw_atyrau_samara,17.42837653478854,9.620976350163698,0.5520294062363984,0.0,S6.1 policy + baseline
+gw_ru_rail,25.8,19.60783979851028,0.7599937906399333,0.0,S6.1 policy + baseline
+gw_cn_lyg,7.74,1.7430484479443134,0.2252000578739423,0.0,S6.1 policy + baseline
+gw_ir,7.5,7.499999999999999,0.9999999999999999,21.702239945959008,S6.1 policy + baseline
+gw_cpc,72.5,8.157721392594167,0.11252029507026437,0.0,S6.2 policy + Bosporus closed
+gw_btc,7.0,7.0,1.0,217.07559691297794,S6.2 policy + Bosporus closed
+gw_titr,10.0,10.000000000000002,1.0000000000000002,54.11791275470969,S6.2 policy + Bosporus closed
+gw_atyrau_samara,17.42837653478854,17.428376534788537,0.9999999999999998,205.38729779417133,S6.2 policy + Bosporus closed
+gw_ru_rail,25.8,25.799999999999997,0.9999999999999999,31.565868412917695,S6.2 policy + Bosporus closed
+gw_cn_lyg,7.74,7.7357350358230805,0.9994489710365737,0.0,S6.2 policy + Bosporus closed
+gw_ir,7.5,7.500000000000001,1.0000000000000002,86.49800916593387,S6.2 policy + Bosporus closed
+gw_cpc,72.5,72.5,1.0,4.046713774705477,S6.3 policy + Russian rail restricted (dry bulk -97%)
+gw_btc,7.0,0.0,0.0,0.0,S6.3 policy + Russian rail restricted (dry bulk -97%)
+gw_titr,10.0,10.000000000000005,1.0000000000000007,9.900904902325522,S6.3 policy + Russian rail restricted (dry bulk -97%)
+gw_atyrau_samara,17.42837653478854,9.620976350163698,0.5520294062363984,0.0,S6.3 policy + Russian rail restricted (dry bulk -97%)
+gw_ru_rail,25.8,17.166038073906844,0.6653503129421257,0.0,S6.3 policy + Russian rail restricted (dry bulk -97%)
+gw_cn_lyg,7.74,1.7778373550273558,0.2296947487115447,0.0,S6.3 policy + Russian rail restricted (dry bulk -97%)
+gw_ir,7.5,7.500000000000001,1.0000000000000002,26.95980575066389,S6.3 policy + Russian rail restricted (dry bulk -97%)
+gw_ru_rail_dry,0.7740000000000007,0.7740000000000007,1.0,18.696752678342932,S6.3 policy + Russian rail restricted (dry bulk -97%)
+gw_cpc,72.5,72.5,1.0,4.046713774705477,S6.4 policy + Hormuz closed
+gw_btc,7.0,0.0,0.0,0.0,S6.4 policy + Hormuz closed
+gw_titr,10.0,10.000000000000007,1.0000000000000007,5.83446181744182,S6.4 policy + Hormuz closed
+gw_atyrau_samara,17.42837653478854,9.607565411593551,0.5512599175497512,0.0,S6.4 policy + Hormuz closed
+gw_ru_rail,25.8,25.38040547237671,0.9837366462161516,0.0,S6.4 policy + Hormuz closed
+gw_cn_lyg,7.74,1.8759407232095247,0.24236960248185074,0.0,S6.4 policy + Hormuz closed
+gw_ir,7.5,2.4723537592900935,0.3296471679053458,0.0,S6.4 policy + Hormuz closed
+gw_cpc,72.5,72.5,1.0,4.046713774705477,S6.5 policy + Hormuz + Bab-el-Mandeb + Russian rail restricted
+gw_btc,7.0,0.0,0.0,0.0,S6.5 policy + Hormuz + Bab-el-Mandeb + Russian rail restricted
+gw_titr,10.0,10.00000000000001,1.000000000000001,24.39865850930218,S6.5 policy + Hormuz + Bab-el-Mandeb + Russian rail restricted
+gw_atyrau_samara,17.42837653478854,9.607565411593551,0.5512599175497512,0.0,S6.5 policy + Hormuz + Bab-el-Mandeb + Russian rail restricted
+gw_ru_rail,25.8,17.575871829093508,0.6812353422129267,0.0,S6.5 policy + Hormuz + Bab-el-Mandeb + Russian rail restricted
+gw_cn_lyg,7.74,5.829170967192337,0.753122863978338,0.0,S6.5 policy + Hormuz + Bab-el-Mandeb + Russian rail restricted
+gw_ir,7.5,2.4723537592900935,0.3296471679053458,0.0,S6.5 policy + Hormuz + Bab-el-Mandeb + Russian rail restricted
+gw_ru_rail_dry,0.7740000000000007,0.7740000000000007,1.0,33.19450628531959,S6.5 policy + Hormuz + Bab-el-Mandeb + Russian rail restricted

@@ -229,24 +229,38 @@ def parts(network, base, scenario, config: dict) -> dict:
     rule = config["classification"]
     return {"rerouting_bn": rerouting, "lost_trade_value_bn": lost, "saved_shipping_bn": saved,
             "net_lost_trade_bn": lost + saved, "substitutability_index": index,
+            "index_clipped": is_clipped(rerouting, lost + saved),
             "classification": classify(index, rule["threshold"]),
             "borderline": is_borderline(index, rule["threshold"], rule["borderline_band"])}
 
 
-def substitutability_index(rerouting_bn: float, net_lost_bn: float) -> float:
+def raw_index(rerouting_bn: float, net_lost_bn: float) -> float:
     """
-    Net lost trade / (rerouting + net lost trade), between 0 and 1. Empty (NaN) when the scenario
-    changes nothing (below 1 million USD). Tiny values outside [0, 1] come from the solver's
-    tolerance and are clipped; a larger one is reported as an error.
+    Net lost trade / (rerouting + net lost trade), not clipped. Empty (NaN) unless the scenario raises
+    the social cost by at least 1 million USD: the index is the share of a COST that is lost trade, so
+    it means nothing for a scenario that changes nothing or makes the world better off (e.g. a policy run).
     """
     total = rerouting_bn + net_lost_bn
-    if abs(total) < 1e-3:
-        return np.nan
-    index = net_lost_bn / total
-    if not -0.01 <= index <= 1.01:
-        raise RuntimeError(f"substitutability index {index:.3f} outside [0, 1]: rerouting {rerouting_bn:.3f}, "
-                           f"net lost trade {net_lost_bn:.3f} bn USD")
-    return float(np.clip(index, 0.0, 1.0))
+    return np.nan if total < 1e-3 else net_lost_bn / total
+
+
+def substitutability_index(rerouting_bn: float, net_lost_bn: float) -> float:
+    """
+    Net lost trade / (rerouting + net lost trade), clipped to [0, 1]. Empty (NaN) when the scenario
+    does not raise the social cost by at least 1 million USD (see raw_index).
+    A value outside [0, 1] means that one part is negative. Tiny ones come from the solver's tolerance.
+    Larger ones are real when capacity rows already bind at baseline (e.g. the Central Asian gateways,
+    or the low capacity-percentile sensitivity run): a closure can free room on such a row, so that
+    trade that was not shipped at baseline is now shipped (net lost trade < 0) or trade is shipped
+    more cheaply (rerouting < 0). Such results are clipped and flagged (is_clipped, column index_clipped).
+    """
+    return float(np.clip(raw_index(rerouting_bn, net_lost_bn), 0.0, 1.0))
+
+
+def is_clipped(rerouting_bn: float, net_lost_bn: float) -> bool:
+    """True when the unclipped index is outside [-0.01, 1.01]: more than solver tolerance (see above)."""
+    index = raw_index(rerouting_bn, net_lost_bn)
+    return bool(np.isfinite(index) and not -0.01 <= index <= 1.01)
 
 
 def classify(index: float, threshold: float) -> str:
@@ -331,7 +345,7 @@ def value_curves(network, capacity, base, base_money, chokepoints: list, steps: 
                          "shadow_price_usd_per_t": solution.shadow_price[chokepoint],
                          "unserved_Mt": solution.u.sum() / 1e6,
                          "substitutability_index": split["substitutability_index"],
-                         "borderline": split["borderline"]})
+                         "index_clipped": split["index_clipped"], "borderline": split["borderline"]})
     return pd.DataFrame(rows)
 
 
@@ -416,7 +430,7 @@ def incidence_table(network, base, solutions: dict, countries, config) -> pd.Dat
     out["gdp_usd"] = pd.to_numeric(out["iso3"].map(gdp["gdp_usd"]), errors="coerce")
     out["cost_pct_gdp"] = 100 * out["total_usd"] / out["gdp_usd"]
     out["rank"] = out.groupby("scenario")["cost_pct_gdp"].rank(ascending=False, method="first")
-    # Central Asia and Armenia: not final until their inland nodes and land gateways exist (Phase 4c).
+    # Central Asia and Armenia: inland nodes and land gateways since Phase 4c; still marked until Checkpoint 4c is approved.
     out["provisional"] = out["iso3"].isin(config["incidence"]["provisional"])
     columns = ["scenario", "rank", "iso3", "country", "provisional", "as_exporter_usd", "as_importer_usd",
                "toll_loss_usd", "total_usd", "gdp_usd", "cost_pct_gdp"]
@@ -606,7 +620,7 @@ def main() -> None:
     closure, closed = closures(network, capacity, base, base_money, groups, config)
     closure.to_csv(TABLES / "closure_value.csv", index=False)
     columns = ["scenario", "rank", "d_total_bn", "d_social_bn", "rerouting_bn", "lost_trade_value_bn",
-               "saved_shipping_bn", "net_lost_trade_bn", "substitutability_index", "classification",
+               "saved_shipping_bn", "net_lost_trade_bn", "substitutability_index", "index_clipped", "classification",
                "borderline", "unserved_Mt", "baseline_flow_Mt", "still_served_Mt", "avg_shadow_price_usd_per_t",
                "rerouting_premium_usd_per_t", "penalty_usd_per_t", "classification_log_rule"]
     show("4.3 Closure value (capacity 0, one at a time), ranked by change in total cost; "
@@ -629,7 +643,7 @@ def main() -> None:
     plot_value_curves(curves, config, FIGURES / "value_curves.png")
 
     # 4.6 Incidence (all closure and combined scenarios). Central Asia and Armenia are marked
-    # provisional = True until Phase 4c (inland nodes with land gateways) is done.
+    # provisional = True until Checkpoint 4c (inland nodes with land gateways) is approved.
     countries = model.read_processed(config, "demand_countries.csv", keep_default_na=False)
     table_i = incidence_table(network, base, {**closed, **closed_combined}, countries, config)
     table_i.to_csv(TABLES / "incidence.csv", index=False)

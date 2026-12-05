@@ -2,7 +2,7 @@
 Tests of the LP (SPEC.md §3.5), run on the real project data in data/processed/.
 
 Tests 1-5 are SPEC §3.5; the others check SPEC §3.3 (tolls), §3.6 (ship size), §3.7 (friction)
-and §3.8 (bypass pipelines).
+§3.8 (bypass pipelines) and Phase 4c (Central Asian gateways).
 
 Run from the project folder:   python -m pytest tests -v
 """
@@ -158,3 +158,40 @@ def test_bypass_pipelines(baseline):
     for solution in (model.solve(network, capacity), model.solve(network, closed)):
         for group in model.pipeline_limits(capacity).index:
             assert solution.flows.get(group, 0.0) <= capacity[group] * (1 + RELATIVE_TOLERANCE) + 1e-3
+
+
+def test_central_asia_gateways(baseline):
+    """
+    Phase 4c (docs/central_asia_gateways.md): gateway pipeline links carry crude oil out of
+    Kazakhstan only; every gateway route carries its label and capacity row; gateway rows stay
+    within capacity, also with the Russian rail restriction (dry bulk limited to 3%); with Hormuz
+    closed the Iranian gateway carries nothing to or from regions outside the Gulf.
+    """
+    import central_asia
+    import gateways
+
+    config, network, capacity = baseline
+    ca = config["central_asia"]
+    paths = network.paths
+    nodes = set(ca["inland_nodes"].values())
+    mode = paths["link"].map({link: spec["mode"] for link, spec in ca["links"].items()})
+    on_pipe = (mode == "pipeline").to_numpy()
+    assert on_pipe.any()
+    assert paths.loc[on_pipe, "crude"].all()
+    assert paths.loc[on_pipe, "o"].isin(nodes).all()  # exports only
+    for link, passages in zip(paths.loc[paths["link"] != "", "link"], paths.loc[paths["link"] != "", "passages"]):
+        spec = ca["links"][link]
+        assert spec["label"] in passages
+        assert spec["group"] is None or spec["group"] in passages
+    assert not (paths["o"].isin(nodes) & paths["d"].isin(nodes)).any()  # no inland-to-inland pairs
+    rule = ca["restriction"]
+    restricted = gateways.restricted(capacity, config)
+    for solution in (model.solve(network, capacity), model.solve(network, restricted)):
+        for row in solution.capacity.index[solution.capacity.index.str.startswith(gateways.PREFIX)]:
+            assert solution.flows.get(row, 0.0) <= solution.capacity[row] * (1 + RELATIVE_TOLERANCE) + 1e-3, row
+    assert restricted[rule["row"]] == pytest.approx((1 - rule["cut"]) * capacity[rule["group"]])
+    closed = capacity.copy()
+    closed["ormuz"] = 0.0
+    check = central_asia.iranian_gateway_check(network, model.solve(network, closed), config)
+    assert check["routes_outside_gulf_not_crossing_hormuz"] == 0
+    assert check["ir_bnd_outside_gulf_Mt"] <= 1e-6
