@@ -1,0 +1,155 @@
+# =============================================================================
+# regions.yaml — maritime regions and which countries belong to them.
+#
+# 1. `regions`: ~28 maritime regions, each represented by ONE port.
+#    source: SPEC.md §2.1 table (approximate coordinates; searoute snaps each
+#    point to the nearest node of its sea-lane network).
+#
+# 2. `countries`: each country -> the region of its main seaport.
+#    ASSUMPTION (every line): chosen by the coding agent from general
+#    geography; to be reviewed by the human. Countries split over several
+#    coasts are NOT listed here: their regions and weights are in
+#    config.yaml -> country_splits.
+#
+# 3. `landlocked`: countries without their own seaport, with the gateway used.
+#    The country is still listed once under its gateway region in `countries`.
+#
+# 4. `notes`: explanations for special cases.
+# =============================================================================
+
+regions:
+  CN_N:   {port: Qingdao,             lat: 36.07,  lon: 120.32,  note: ""}
+  CN_E:   {port: Shanghai (Yangshan), lat: 30.63,  lon: 122.07,  note: ""}
+  CN_S:   {port: Shenzhen,            lat: 22.48,  lon: 113.88,  note: ""}
+  JP:     {port: Yokohama,            lat: 35.45,  lon: 139.65,  note: ""}
+  KR:     {port: Busan,               lat: 35.08,  lon: 129.05,  note: ""}
+  SEA:    {port: Laem Chabang,        lat: 13.08,  lon: 100.88,  note: ""}
+  ID:     {port: Tanjung Priok,       lat: -6.10,  lon: 106.88,  note: ""}
+  IN_W:   {port: Nhava Sheva,         lat: 18.95,  lon: 72.95,   note: ""}
+  IN_E:   {port: Chennai,             lat: 13.10,  lon: 80.30,   note: ""}
+  GULF:   {port: Jebel Ali,           lat: 25.01,  lon: 55.06,   note: "must be inside Hormuz"}
+  OMAN:   {port: Fujairah,            lat: 25.12,  lon: 56.36,   note: "outside Hormuz"}
+  REDSEA: {port: Jeddah,              lat: 21.48,  lon: 39.17,   note: "between Suez and Bab-el-Mandeb"}
+  EAF:    {port: Mombasa,             lat: -4.07,  lon: 39.67,   note: ""}
+  ZA:     {port: Durban,              lat: -29.87, lon: 31.03,   note: ""}
+  WAF:    {port: Lagos,               lat: 6.43,   lon: 3.40,    note: ""}
+  MED_E:  {port: Piraeus,             lat: 37.94,  lon: 23.62,   note: ""}
+  MED_W:  {port: Valencia,            lat: 39.44,  lon: -0.32,   note: ""}
+  EU_N:   {port: Rotterdam,           lat: 51.95,  lon: 4.05,    note: ""}
+  BALTIC: {port: Gdansk,              lat: 54.40,  lon: 18.67,   note: ""}
+  BLACK:  {port: Constanta,           lat: 44.17,  lon: 28.65,   note: "behind Bosporus"}
+  US_E:   {port: New York,            lat: 40.67,  lon: -74.04,  note: ""}
+  US_G:   {port: Houston,             lat: 29.73,  lon: -95.27,  note: ""}
+  US_W:   {port: Los Angeles,         lat: 33.73,  lon: -118.26, note: ""}
+  # CARIB: SPEC's point (9.36, -79.90) snaps to a searoute node INSIDE the Panama Canal edges, so every
+  # CARIB route was tagged 'panama' (even Colón -> Rotterdam). Moved ~15 km north into Colón's Caribbean
+  # approach, which snaps to the canal's Caribbean entrance node (-80.00, 9.75). Human decision 2026-12-05.
+  CARIB:  {port: Colón,               lat: 9.50,   lon: -79.95,  note: "Atlantic side of Panama (point shifted from 9.36, -79.90; see comment above)"}
+  MX_W:   {port: Manzanillo (MX),     lat: 19.05,  lon: -104.32, note: ""}
+  SA_E:   {port: Santos,              lat: -23.98, lon: -46.30,  note: ""}
+  SA_W:   {port: Callao,              lat: -12.05, lon: -77.15,  note: ""}
+  OCE:    {port: Sydney,              lat: -33.86, lon: 151.20,  note: ""}
+
+# Region -> ISO3 codes (BACI country_iso3). ASSUMPTION: see header.
+countries:
+  CN_N:   [MNG, PRK]
+  CN_E:   []
+  CN_S:   [HKG, MAC, S19]
+  JP:     [JPN]
+  KR:     [KOR]
+  SEA:    [THA, VNM, KHM, LAO, MYS, SGP, BRN, PHL]
+  ID:     [IDN, TLS, CXR, CCK]
+  IN_W:   [PAK, MDV, AFG]
+  IN_E:   [BGD, LKA, MMR, NPL, BTN, IOT]
+  GULF:   [KWT, QAT, BHR, IRQ, IRN]
+  OMAN:   [OMN]
+  REDSEA: [SDN, ERI, YEM, JOR, SSD]
+  EAF:    [KEN, TZA, UGA, RWA, BDI, ETH, DJI, SOM, COM, SYC, MDG]
+  ZA:     [ZAF, MOZ, SWZ, LSO, BWA, ZWE, ZMB, MWI, MUS, ATF]
+  WAF:    [NGA, BEN, TGO, GHA, CIV, LBR, SLE, GIN, GNB, GMB, SEN, MRT, CPV, CMR,
+           GNQ, GAB, COG, COD, AGO, STP, NAM, SHN, MLI, BFA, NER, TCD, CAF]
+  MED_E:  [GRC, TUR, CYP, ISR, PSE, LBN, SYR, EGY, LBY, ALB, MNE, HRV, SVN, BIH,
+           SRB, MKD, MLT, AZE]
+  MED_W:  [ESP, ITA, DZA, TUN, MAR, AND, GIB, SMR]
+  EU_N:   [NLD, BEL, LUX, DEU, GBR, IRL, DNK, NOR, ISL, GRL, PRT, CHE, AUT, CZE,
+           SVK, HUN]
+  BALTIC: [POL, LTU, LVA, EST, FIN, SWE, BLR]
+  BLACK:  [ROU, BGR, UKR, MDA, GEO, ARM, KAZ, TKM, UZB, KGZ, TJK]
+  US_E:   [BMU, SPM]
+  US_G:   []
+  US_W:   []
+  CARIB:  [PAN, COL, VEN, GUY, SUR, GTM, HND, CRI, BLZ, CUB, JAM, HTI, DOM, BHS,
+           TTO, BRB, LCA, VCT, GRD, DMA, ATG, KNA, AIA, MSR, VGB, CYM, TCA, ABW,
+           CUW, BES, SXM, BLM]
+  MX_W:   [SLV, NIC]
+  SA_E:   [BRA, ARG, URY, PRY, FLK]
+  SA_W:   [PER, CHL, ECU, BOL]
+  OCE:    [AUS, NZL, PNG, FJI, SLB, VUT, NCL, PYF, WSM, TON, KIR, TUV, NRU, FSM,
+           MHL, PLW, COK, NIU, TKL, WLF, NFK, PCN, ASM, GUM, MNP]
+
+# Countries without their own seaport -> gateway explanation. ASSUMPTION.
+landlocked:
+  AFG: "Landlocked. Gateway: Karachi (Pakistan) -> IN_W. Iranian ports (Bandar Abbas, Chabahar) are also used."
+  AND: "Landlocked. Gateway: Barcelona (Spain) -> MED_W."
+  ARM: "Landlocked. Gateway: Poti/Batumi (Georgia) -> BLACK."
+  AUT: "Landlocked. Gateway: Hamburg/Rotterdam -> EU_N. Koper/Trieste are also used."
+  AZE: "Caspian coast only (no ocean access). Gateway: Ceyhan (Turkiye) via the BTC oil pipeline -> MED_E."
+  BDI: "Landlocked. Gateway: Dar es Salaam (Tanzania) -> EAF."
+  BFA: "Landlocked. Gateway: Abidjan/Lome -> WAF."
+  BLR: "Landlocked. Gateway: Baltic ports (Russian since 2022; Klaipeda before) -> BALTIC."
+  BOL: "Landlocked. Gateway: Arica (Chile) -> SA_W. The Parana-Paraguay waterway (-> SA_E) is also used."
+  BTN: "Landlocked. Gateway: Kolkata (India) -> IN_E."
+  BWA: "Landlocked. Gateway: Durban (South Africa) -> ZA."
+  CAF: "Landlocked. Gateway: Douala (Cameroon) -> WAF."
+  CHE: "Landlocked. Gateway: Rotterdam/Antwerp via the Rhine -> EU_N."
+  CZE: "Landlocked. Gateway: Hamburg -> EU_N."
+  ETH: "Landlocked. Gateway: Djibouti -> EAF."
+  HUN: "Landlocked. Gateway: Hamburg -> EU_N. Koper and the Danube are also used."
+  KAZ: "Caspian coast only. Gateway: Novorossiysk (Russia) via the CPC oil pipeline -> BLACK. Much trade is overland (China, Russia)."
+  KGZ: "Landlocked. Gateway unclear: trade is mostly overland (China, Russia, Kazakhstan); BLACK chosen."
+  LAO: "Landlocked. Gateway: Laem Chabang/Bangkok (Thailand) -> SEA."
+  LSO: "Landlocked. Gateway: Durban -> ZA."
+  LUX: "Landlocked. Gateway: Antwerp/Rotterdam -> EU_N."
+  MDA: "Landlocked (only a Danube river port). Gateway: Odesa/Constanta -> BLACK."
+  MKD: "Landlocked. Gateway: Thessaloniki (Greece) -> MED_E."
+  MLI: "Landlocked. Gateway: Dakar/Abidjan -> WAF."
+  MNG: "Landlocked. Gateway: Tianjin (China) -> CN_N."
+  MWI: "Landlocked. Gateway: Beira/Nacala (Mozambique) and Durban -> ZA."
+  NER: "Landlocked. Gateway: Cotonou (Benin)/Lome -> WAF."
+  NPL: "Landlocked. Gateway: Kolkata (India) -> IN_E."
+  PRY: "Landlocked. Gateway: Parana river to Buenos Aires/Montevideo -> SA_E."
+  PSE: "No operating seaport. Gateway: Israeli ports (Ashdod, Haifa) -> MED_E."
+  RWA: "Landlocked. Gateway: Mombasa/Dar es Salaam -> EAF."
+  SMR: "Landlocked. Gateway: Italian ports -> MED_W."
+  SRB: "Landlocked. Gateway: Thessaloniki/Bar -> MED_E. The Danube (-> BLACK) is also used."
+  SSD: "Landlocked. Gateway: Port Sudan (oil pipeline) -> REDSEA. General cargo uses Mombasa (EAF)."
+  SVK: "Landlocked. Gateway: Hamburg -> EU_N. Koper is also used."
+  SWZ: "Landlocked. Gateway: Durban/Maputo -> ZA."
+  TCD: "Landlocked. Gateway: Douala (Cameroon) -> WAF."
+  TJK: "Landlocked. Gateway unclear: trade is mostly overland; BLACK chosen."
+  TKM: "Caspian coast only. Gateway unclear; BLACK chosen."
+  UGA: "Landlocked. Gateway: Mombasa (Kenya) -> EAF."
+  UZB: "Doubly landlocked. Gateway unclear (overland to Russia/China; Bandar Abbas); BLACK chosen."
+  ZMB: "Landlocked. Gateway: Durban/Dar es Salaam -> ZA."
+  ZWE: "Landlocked. Gateway: Beira (Mozambique)/Durban -> ZA."
+
+# Special cases (not landlocked). ASSUMPTION.
+notes:
+  S19: "BACI 'Other Asia, nes' = Taiwan. Main port Kaohsiung -> CN_S. Not in World Bank GDP."
+  HKG: "Separate BACI reporter (Hong Kong SAR)."
+  MAC: "Separate BACI reporter (Macao SAR)."
+  PRK: "Main port Nampo (Yellow Sea) -> CN_N."
+  YEM: "Hodeidah is inside the Red Sea -> REDSEA. Aden is outside Bab-el-Mandeb."
+  EGY: "Mediterranean ports (Alexandria, Damietta, Port Said) -> MED_E. Red Sea ports (Sokhna) not separated."
+  JOR: "Aqaba, north of Bab-el-Mandeb without crossing Suez -> REDSEA."
+  DJI: "Djibouti is outside Bab-el-Mandeb (Gulf of Aden) -> EAF."
+  PRT: "Atlantic ports (Sines, Lisbon, Leixoes) are outside Gibraltar, like Rotterdam -> EU_N."
+  MAR: "Tanger Med (on the strait) and Atlantic ports (Casablanca, Jorf Lasfar) -> MED_W."
+  ITA: "Ports on both Mediterranean basins; MED_W chosen (passages are the same from MED_E)."
+  ESP: "Mostly Mediterranean ports (Algeciras, Valencia, Barcelona) -> MED_W."
+  NAM: "Walvis Bay is on the Atlantic coast (outside the Cape) -> WAF."
+  SLV: "Only Pacific ports -> MX_W."
+  NIC: "Main port Corinto is on the Pacific -> MX_W."
+  GTM: "Caribbean ports (Santo Tomas, Barrios) -> CARIB. Pacific port Quetzal not separated."
+  AUS: "One region (Sydney) although most bulk exports leave from NW Australia (Port Hedland, Dampier)."
+  GRL: "Trade mostly with Denmark -> EU_N."

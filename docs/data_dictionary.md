@@ -107,6 +107,9 @@ Rows with missing `q`: 364,215 = 3.24% of rows, 1.31% of value (imputed in Phase
 | `country_iso2` | ISO2. Read with `keep_default_na=False` so text "NA" is not lost. Namibia's ISO2 is blank in the raw file (`516,Namibia,,NAM`) |
 | `country_iso3` | ISO3 (no blanks; 238 rows). **This is the key we join on.** |
 
+Some `country_name` values are double-encoded in the raw file (e.g. `CÃ´te d'Ivoire`, `TÃ¼rkiye`). We never use names for joining, only `country_iso3`.
+BACI code 490 `S19` "Other Asia, nes" is Taiwan (no World Bank GDP).
+
 ---
 
 ## 3. World Bank — GDP
@@ -137,3 +140,27 @@ Raw API row fields used: `countryiso3code` (ISO3), `date` (year, text), `value` 
 
 ### `data/processed/chokepoints.csv`
 The PortWatch chokepoint list (§1.1), one row per chokepoint, same columns as the server minus `ObjectId`.
+
+### `data/processed/country_to_region.csv` (Phase 2.2, made by `src/regions.py`)
+One row per (country, region). Covers all 226 countries that trade in BACI 2024 (238 rows, because split countries have several rows).
+
+| Column | Meaning |
+|---|---|
+| `iso3` | BACI `country_iso3` |
+| `region` | Region code from `regions.yaml` |
+| `weight` | Share of the country's trade given to this region; weights of a country add up to 1. 1.0 for most countries; split countries (`config.yaml` → `country_splits`, all ASSUMPTION) have several rows |
+| `landlocked` | True if the country has no seaport of its own (region = gateway region) |
+| `note` | Gateway explanation, special case, or "split" (from `regions.yaml` → `landlocked`, `notes`) |
+
+### `data/processed/routes.csv` (Phase 2.3, made by `src/routes.py`)
+Candidate sea routes for every ordered pair of the 28 regions (756 pairs, 2,232 routes). Made with searoute 1.6.2 (Northwest Passage always closed), see SPEC §2.3 for the restriction search.
+
+| Column | Unit | Meaning |
+|---|---|---|
+| `o`, `d` | | Origin and destination region codes |
+| `route_id` | | 0, 1, 2, … in order of length; `route_id` 0 is the shortest route of the pair |
+| `length_nm` | nautical miles | Route length (searoute, `units="naut"`) |
+| `passages` | | searoute passage names crossed, sorted alphabetically, `;`-separated; empty = no passage. Names: `babalmandab, bosporus, chili, dardanelles, gibraltar, malacca, ormuz, panama, south_africa, sunda` (also possible in searoute but never used here: `bering, don-volga, northwest`). Mapping to PortWatch ids: `config.yaml` → `chokepoints.passage_to_portwatch` |
+| `sail_days` | days | `length_nm / (speed_knots × 24)`, speed from `config.yaml` → `routing.speed_knots` |
+
+Region port CARIB (Colón) was moved from SPEC's 9.36 N, 79.90 W to 9.50 N, 79.95 W: the original point snapped to a network node inside the Panama Canal (see `regions.yaml`).

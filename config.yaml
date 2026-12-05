@@ -58,3 +58,64 @@ gdp:
   last_year: 2026    # ASSUMPTION: current calendar year; the API has no values after the latest published year
   per_page: 20000    # source: World Bank API v2 docs (per_page parameter); large enough to get everything in one page
   stale_before_year: 2023  # source: human decision at Checkpoint 1 (2026-12-05): a GDP value with gdp_year < 2023 is flagged stale = True, and the flag must be carried into ALL outputs that use GDP
+
+# -----------------------------------------------------------------------------
+# Phase 2.1 / 2.2 — regions and country -> region mapping
+# -----------------------------------------------------------------------------
+regions_file: regions.yaml   # source: SPEC.md §2 (maritime regions + representative ports + country lists)
+
+# Countries split over several coasts (SPEC.md §2.2). Numbers are RELATIVE
+# shares; the code divides by their sum so the weights always add up to 1.
+# ASSUMPTION (all weights): equal placeholder shares, chosen by the coding
+# agent, until the human provides sourced values. Which countries are split
+# is also an ASSUMPTION (USA, CAN, RUS, CHN are SPEC's examples; IND is implied
+# by the separate IN_W / IN_E regions).
+country_splits:
+  USA: {US_E: 1, US_G: 1, US_W: 1}      # ASSUMPTION: Atlantic / Gulf of Mexico / Pacific coasts
+  CAN: {US_E: 1, US_W: 1}               # ASSUMPTION: Atlantic + St. Lawrence (Halifax, Montreal) / Pacific (Vancouver, Prince Rupert)
+  RUS: {BALTIC: 1, BLACK: 1, KR: 1}     # ASSUMPTION: Baltic (St Petersburg, Ust-Luga) / Black Sea (Novorossiysk) / Far East (Vladivostok, Nakhodka -> nearest region port Busan). Arctic ports not separated
+  CHN: {CN_N: 1, CN_E: 1, CN_S: 1}      # ASSUMPTION: Bohai + Shandong / Yangtze delta / Fujian + Guangdong + Guangxi
+  IND: {IN_W: 1, IN_E: 1}               # ASSUMPTION: Arabian Sea (Mundra, JNPT, Kandla) / Bay of Bengal (Paradip, Vizag, Chennai, Kolkata)
+  MEX: {US_G: 1, MX_W: 1}               # ASSUMPTION: Gulf of Mexico (Veracruz, Altamira, oil terminals -> Houston region) / Pacific (Manzanillo, Lazaro Cardenas)
+  SAU: {GULF: 1, REDSEA: 1}             # ASSUMPTION: Gulf (Ras Tanura, Dammam, Jubail) / Red Sea (Jeddah, Yanbu); matters for the Hormuz scenarios
+  ARE: {GULF: 1, OMAN: 1}               # ASSUMPTION: inside Hormuz (Jebel Ali, Abu Dhabi) / outside Hormuz (Fujairah, Khor Fakkan); matters for the Hormuz scenarios
+  FRA: {EU_N: 1, MED_W: 1}              # ASSUMPTION: Channel/Atlantic (Le Havre, Dunkirk, Nantes) / Mediterranean (Marseille-Fos); matters for Gibraltar
+
+# -----------------------------------------------------------------------------
+# Phase 2.3 — candidate routes (searoute)
+# -----------------------------------------------------------------------------
+routing:
+  speed_knots: 14                 # ASSUMPTION: SPEC.md §3.2 default; sail_days = length_nm / (speed_knots x 24 hours)
+  always_restricted: [northwest]  # source: SPEC.md §2.3 step 1 (the Northwest Passage is never used)
+  max_routes_per_pair: 8          # source: SPEC.md §2.3 step 4
+
+  # Route checks run BEFORE generating all routes (routes.py stops if one fails).
+  # must_pass: passages the shortest route must cross; must_avoid: passages it must not cross.
+  sanity_checks:
+    - {o: GULF,   d: EU_N,  must_pass: [ormuz]}                                 # source: SPEC.md §2.1 (Jebel Ali -> Rotterdam)
+    - {o: BLACK,  d: MED_W, must_pass: [bosporus]}                              # source: SPEC.md §2.1 (Constanta -> Valencia)
+    - {o: CN_E,   d: EU_N,  must_pass: [malacca, babalmandab, suez, gibraltar]} # source: SPEC.md §2.1 (Shanghai -> Rotterdam)
+    - {o: OMAN,   d: EU_N,  must_avoid: [ormuz]}                                # ASSUMPTION: extra check of SPEC §2.1 table note "outside Hormuz"
+    - {o: REDSEA, d: EU_N,  must_pass: [suez], must_avoid: [babalmandab]}       # ASSUMPTION: extra check of note "between Suez and Bab-el-Mandeb"
+    - {o: REDSEA, d: CN_E,  must_pass: [babalmandab], must_avoid: [suez]}       # ASSUMPTION: extra check of note "between Suez and Bab-el-Mandeb"
+    - {o: CARIB,  d: US_W,  must_pass: [panama]}                                # ASSUMPTION: extra check of note "Atlantic side of Panama"
+    - {o: CARIB,  d: EU_N,  must_avoid: [panama]}                               # ASSUMPTION: extra check of note "Atlantic side of Panama"
+
+# Chokepoints (SPEC.md §2.3)
+chokepoints:
+  capacitated: [suez, babalmandab, ormuz, panama, malacca, gibraltar, bosporus]  # source: SPEC.md §2.3
+  validation_only: [south_africa, sunda]  # source: SPEC.md §2.3 (no capacity in the LP; transits recorded for validation)
+  # searoute passage name -> PortWatch portid.
+  # source: passage names from searoute 1.6.2 (searoute/classes/passages.py); portids and names from
+  # data/processed/chokepoints.csv. searoute also has passages chili, bering, dardanelles, don-volga,
+  # which are not mapped (not used by the model).
+  passage_to_portwatch:
+    suez: chokepoint1          # Suez Canal
+    panama: chokepoint2        # Panama Canal
+    bosporus: chokepoint3      # Bosporus Strait
+    babalmandab: chokepoint4   # Bab el-Mandeb Strait
+    malacca: chokepoint5       # Malacca Strait
+    ormuz: chokepoint6         # Strait of Hormuz
+    south_africa: chokepoint7  # Cape of Good Hope
+    gibraltar: chokepoint8     # Gibraltar Strait
+    sunda: chokepoint19        # Sunda Strait

@@ -29,8 +29,19 @@ GDP is each country's latest available World Bank value; its year is in `gdp_yea
 
 Field names and units: [docs/data_dictionary.md](docs/data_dictionary.md).
 
+## Phase 2 — regions and candidate routes
+
+```bash
+python src/regions.py               # country -> region mapping -> data/processed/country_to_region.csv
+python src/routes.py --checks-only  # route sanity checks only (SPEC §2.1)
+python src/routes.py                # checks, all candidate routes -> data/processed/routes.csv, map -> outputs/figures/route_check.png
+```
+
+Regions and country assignments: [regions.yaml](regions.yaml). Split weights for multi-coast countries: `country_splits` in [config.yaml](config.yaml) (placeholders, ASSUMPTION).
+
 ## Data sources
 
 - Chokepoint transits (data as of 2026-11-29): Sources: UN Global Platform; IMF PortWatch (portwatch.imf.org).
 - Bilateral trade: CEPII BACI, Gaulier, G. and Zignago, S. (2010), "BACI: International Trade Database at the Product-Level. The 1994-2007 Version", CEPII Working Paper 2010-23. https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37
+- Sea routes: searoute (Python package, version 1.6.2), https://github.com/genthalili/searoute-py
 - GDP: World Bank, World Development Indicators, NY.GDP.MKTP.CD (GDP, current US$). https://data.worldbank.org/indicator/NY.GDP.MKTP.CD
