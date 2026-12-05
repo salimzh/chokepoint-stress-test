@@ -47,7 +47,7 @@ def test_closing_unused_chokepoint_changes_nothing(baseline):
     config, network, capacity = baseline
     routes = model.read_processed(config, "routes.csv", keep_default_na=False)
     pairs = network.pairs[network.pairs["o"].isin(ASIA_AND_GULF) & network.pairs["d"].isin(ASIA_AND_GULF)]
-    columns = ["o", "d", "class", "energy", "tonnes", "value_usd", "value_per_tonne_usd"]
+    columns = ["o", "d", "class", "energy", "crude", "tonnes", "value_usd", "value_per_tonne_usd"]
     subset = model.build_network(pairs[columns], routes, config)
     before = model.solve(subset, capacity)
     unused = [c for c in capacity.index if before.flows.get(c, 0.0) <= 1e-6]
@@ -141,13 +141,14 @@ def test_panama_friction_calibration(baseline):
 
 def test_bypass_pipelines(baseline):
     """
-    SPEC §3.8: only liquid bulk uses pipeline routes, no pipeline route crosses the chokepoint
+    SPEC §3.8: only crude oil (HS 2709) uses pipeline routes, no pipeline route crosses the chokepoint
     its pipeline bypasses, and pipeline flows stay within capacity (also with Hormuz and Suez closed).
     """
     config, network, capacity = baseline
     on_pipeline = network.paths["pipeline"] != ""
     assert on_pipeline.any()
-    assert set(network.paths.loc[on_pipeline, "class"]) <= set(config["pipelines"]["classes"])
+    assert network.paths.loc[on_pipeline, "crude"].all()
+    assert set(network.paths.loc[on_pipeline, "class"]) == {"liquid_bulk"}  # HS 2709 is liquid bulk
     links = config["pipelines"]["links"]
     for name, passages in zip(network.paths.loc[on_pipeline, "pipeline"], network.paths.loc[on_pipeline, "passages"]):
         bypassed = {p for link in name.split("+") for p in links[link]["bypasses"]}

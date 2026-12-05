@@ -6,9 +6,10 @@ changes only chokepoint capacities. The LP then finds the cheapest new plan.
 
     validation A (4.1)  Bab-el-Mandeb and Panama capped (2024)
     validation B (4.2)  Hormuz + Bab-el-Mandeb capped after 2026-03-02, then again
-                        with their levels after 2026-07-20
+                        with their levels after 2026-07-20 (and the Bosporus, by the rule below)
     closure value (4.3) one capacitated chokepoint at a time set to 0, split into
-                        rerouting cost and lost trade, and classified
+                        rerouting cost and net lost trade; substitutability index =
+                        net lost trade / change in social cost; non-substitutable if > 0.5
     value curves (4.4)  one chokepoint's capacity from 100% to 0% in 10% steps
     combined (4.5)      several chokepoints closed together
     incidence (4.6)     each pair's cost change shared out to its countries
@@ -25,6 +26,9 @@ How a capped chokepoint's capacity is set:
     absolute (robustness): Cap = observed level in the window
 The relative cap gives the model the observed PERCENTAGE cut; the absolute cap gives
 it the observed TONNES (which is a bigger cut where the model's baseline is too high).
+Which chokepoints are capped: the ones listed in config, plus every capacitated
+chokepoint whose observed change in the window is larger than +-20%, except the
+ones being compared (Suez, Cape of Good Hope, Southeast Asian straits).
 
 The validations use no number fitted to 2024 or 2026: only the baseline was
 calibrated (s and the Panama friction), so they are out-of-sample tests.
@@ -164,9 +168,24 @@ def fit_summary(table: pd.DataFrame, compare: list, references: list) -> dict:
     return summary
 
 
-def run_validation(network, capacity, base, references, config, window, capped, passages, method) -> tuple:
-    """Cap the listed chokepoints (relative or absolute method) and solve."""
-    now = observed_level(config, *window)
+def caps_for_window(config: dict, now: pd.Series, reference: pd.Series, listed: list) -> tuple:
+    """
+    The chokepoints capped in one validation window (human decision after Checkpoint 4b): the listed
+    ones, plus every capacitated chokepoint whose observed change vs the cap reference window is larger
+    than +-threshold_pct, except the compared ones (config scenarios.auto_cap.never_capped; a group
+    stands for its members). Returns (all capped, the ones the rule added).
+    """
+    rule = config["scenarios"]["auto_cap"]
+    groups = config.get("passage_groups") or {}
+    never = {member for name in rule["never_capped"] for member in groups.get(name, [name])}
+    change = 100 * (now / reference - 1)
+    added = [c for c in config["chokepoints"]["capacitated"]
+             if c not in listed and c not in never and abs(change.get(c, 0.0)) > rule["threshold_pct"]]
+    return list(listed) + added, added
+
+
+def run_validation(network, capacity, base, references, config, now, capped, passages, method) -> tuple:
+    """Cap the given chokepoints (relative or absolute method) and solve."""
     reference = references[config["scenarios"]["cap_reference"]]
     caps = {c: capped_capacity(method, c, base, now, reference) for c in capped}
     solution = model.solve(network, with_capacities(capacity, caps))
@@ -183,25 +202,67 @@ def per_pair(network: model.Network, values: np.ndarray) -> np.ndarray:
     return np.bincount(network.paths["k"], weights=values, minlength=len(network.pairs))
 
 
-def decomposition(network, base, scenario, closed: list, d_total_bn: float) -> dict:
+def parts(network, base, scenario, config: dict) -> dict:
     """
-    Split a closure's cost into its parts (bn USD/yr) and classify the closed chokepoint(s).
+    Split a scenario's change in social cost (bn USD/yr) into its parts (SPEC §4.3):
       (a) rerouting cost = real cost of the trade still served - what the same tonnes cost before
                            (each pair's baseline real cost per tonne x its tonnes still served)
       (b) lost trade     = penalty x newly unserved tonnes
       (c) saved          = baseline real cost of the tonnes no longer shipped (negative)
           (a) + (b) + (c) = change in real cost + change in lost trade (= d_social)
-    Classification (config passage_groups comment / SPEC §4.3):
+    Net lost trade = (b) + (c): the cost of losing the trade once its shipping is no longer paid.
+    Substitutability index = net lost trade / d_social = 1 - (a) / d_social:
+      0 = the whole cost is rerouting (fully substitutable), 1 = the whole cost is lost trade.
+    The scenario is "non-substitutable" when the index > config classification.threshold (0.5).
+    """
+    real = model.real_cost(network.paths).to_numpy()
+    served_b, served_s = per_pair(network, base.x), per_pair(network, scenario.x)
+    real_b, real_s = per_pair(network, real * base.x), per_pair(network, real * scenario.x)
+    unit_real = np.divide(real_b, served_b, out=np.zeros_like(real_b), where=served_b > 0)
+    rerouting = (real_s - unit_real * served_s).sum() / 1e9
+    lost = (network.pairs["penalty"].to_numpy() @ (scenario.u - base.u)) / 1e9
+    saved = -(unit_real * (served_b - served_s)).sum() / 1e9
+    index = substitutability_index(rerouting, lost + saved)
+    return {"rerouting_bn": rerouting, "lost_trade_value_bn": lost, "saved_shipping_bn": saved,
+            "net_lost_trade_bn": lost + saved, "substitutability_index": index,
+            "classification": classify(index, config["classification"]["threshold"])}
+
+
+def substitutability_index(rerouting_bn: float, net_lost_bn: float) -> float:
+    """
+    Net lost trade / (rerouting + net lost trade), between 0 and 1. Empty (NaN) when the scenario
+    changes nothing (below 1 million USD). Tiny values outside [0, 1] come from the solver's
+    tolerance and are clipped; a larger one is reported as an error.
+    """
+    total = rerouting_bn + net_lost_bn
+    if abs(total) < 1e-3:
+        return np.nan
+    index = net_lost_bn / total
+    if not -0.01 <= index <= 1.01:
+        raise RuntimeError(f"substitutability index {index:.3f} outside [0, 1]: rerouting {rerouting_bn:.3f}, "
+                           f"net lost trade {net_lost_bn:.3f} bn USD")
+    return float(np.clip(index, 0.0, 1.0))
+
+
+def classify(index: float, threshold: float) -> str:
+    """'non-substitutable' when the lost-trade share is above the threshold, else 'substitutable'."""
+    if not np.isfinite(index):
+        return "n/a"
+    return "non-substitutable" if index > threshold else "substitutable"
+
+
+def decomposition(network, base, scenario, closed: list, d_total_bn: float, config: dict) -> dict:
+    """
+    The parts of a closure (see parts()), plus the numbers of the Checkpoint 4b log rule, now only a
+    robustness note (config classification comment):
       average shadow price = d_total / baseline tonnes through the closed chokepoint(s),
       premium = extra shipper cost of the served trade / tonnes of the closed chokepoints' trade still served,
       penalty = tonne-weighted lost-trade penalty of the trade through them at baseline;
-      substitutable if the average shadow price is closer (log scale) to the premium than to the penalty.
+      log rule: substitutable if the average shadow price is closer (log scale) to the premium than to the penalty.
     """
-    real, cost = model.real_cost(network.paths).to_numpy(), network.paths["cost"].to_numpy()
+    cost = network.paths["cost"].to_numpy()
     served_b, served_s = per_pair(network, base.x), per_pair(network, scenario.x)
-    real_b, real_s = per_pair(network, real * base.x), per_pair(network, real * scenario.x)
     ship_b, ship_s = per_pair(network, cost * base.x), per_pair(network, cost * scenario.x)
-    unit_real = np.divide(real_b, served_b, out=np.zeros_like(real_b), where=served_b > 0)
     unit_ship = np.divide(ship_b, served_b, out=np.zeros_like(ship_b), where=served_b > 0)
     penalty = network.pairs["penalty"].to_numpy()
     through = network.crosses.reindex(closed).fillna(0.0).to_numpy().max(axis=0)  # path crosses a closed one
@@ -211,17 +272,15 @@ def decomposition(network, base, scenario, closed: list, d_total_bn: float) -> d
     premium = (ship_s - unit_ship * served_s).sum() / still_served if still_served > 0 else np.nan
     average_penalty = (penalty * via_b).sum() / tonnes if tonnes > 0 else np.nan
     average_shadow = d_total_bn * 1e9 / tonnes if tonnes > 0 else np.nan
-    return {"rerouting_bn": (real_s - unit_real * served_s).sum() / 1e9,
-            "lost_trade_value_bn": (penalty @ (scenario.u - base.u)) / 1e9,
-            "saved_shipping_bn": -(unit_real * (served_b - served_s)).sum() / 1e9,
+    return {**parts(network, base, scenario, config),
             "baseline_flow_Mt": tonnes / 1e6, "still_served_Mt": still_served / 1e6,
             "avg_shadow_price_usd_per_t": average_shadow, "rerouting_premium_usd_per_t": premium,
             "penalty_usd_per_t": average_penalty,
-            "classification": classify(average_shadow, premium, average_penalty)}
+            "classification_log_rule": classify_log_rule(average_shadow, premium, average_penalty)}
 
 
-def classify(shadow: float, premium: float, penalty: float) -> str:
-    """'substitutable' if the shadow price is closer (in log terms) to the rerouting premium than to the penalty."""
+def classify_log_rule(shadow: float, premium: float, penalty: float) -> str:
+    """Checkpoint 4b rule: 'substitutable' if the shadow price is closer (in log terms) to the premium than to the penalty."""
     if not np.isfinite(premium) or premium <= 0:
         return "non-substitutable" if np.isfinite(penalty) else "n/a"
     if shadow <= 0:
@@ -230,35 +289,38 @@ def classify(shadow: float, premium: float, penalty: float) -> str:
             else "non-substitutable")
 
 
-def closures(network, capacity, base, base_money, groups: dict) -> tuple:
+def closures(network, capacity, base, base_money, groups: dict, config: dict) -> tuple:
     """Close each group of chokepoints (capacity 0). Returns (table of changes and parts, solutions)."""
     rows, solutions = [], {}
     for name, closed in groups.items():
         solution = model.solve(network, with_capacities(capacity, {c: 0.0 for c in closed}))
         solutions[name] = solution
         row = change_row(name, base_money, money(network, solution))
-        row.update(decomposition(network, base, solution, closed, row["d_total_bn"]))
+        row.update(decomposition(network, base, solution, closed, row["d_total_bn"], config))
         rows.append(row)
     table = pd.DataFrame(rows).sort_values("d_total_bn", ascending=False)
     table.insert(1, "rank", range(1, len(table) + 1))
     return table, solutions
 
 
-def value_curves(network, capacity, base_money, chokepoints: list, steps: list) -> pd.DataFrame:
+def value_curves(network, capacity, base, base_money, chokepoints: list, steps: list, config: dict) -> pd.DataFrame:
     """
     Total cost while one chokepoint's capacity goes from 100% to 0% of Cap.
     The slope of the curve is the shadow price (USD per tonne of capacity).
+    Each step also gets its substitutability index (empty while the step changes nothing).
     """
     rows = []
     for chokepoint in chokepoints:
         for share in steps:
             solution = model.solve(network, with_capacities(capacity, {chokepoint: capacity[chokepoint] * share}))
+            split = parts(network, base, solution, config)
             rows.append({"chokepoint": chokepoint, "capacity_share": share,
                          "capacity_Mt": capacity[chokepoint] * share / 1e6,
                          "flow_Mt": solution.flows.get(chokepoint, 0.0) / 1e6,
                          "d_total_bn": (solution.objective - base_money["total"]) / 1e9,
                          "shadow_price_usd_per_t": solution.shadow_price[chokepoint],
-                         "unserved_Mt": solution.u.sum() / 1e6})
+                         "unserved_Mt": solution.u.sum() / 1e6,
+                         "substitutability_index": split["substitutability_index"]})
     return pd.DataFrame(rows)
 
 
@@ -282,7 +344,7 @@ def steepness(curves: pd.DataFrame) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 # 4.6 Country incidence
 # ---------------------------------------------------------------------------
-KEYS = ["o", "d", "class", "energy"]
+KEYS = ["o", "d", "class", "energy", "crude"]
 
 
 def pair_cost(network: model.Network, solution: model.Solution) -> np.ndarray:
@@ -343,7 +405,9 @@ def incidence_table(network, base, solutions: dict, countries, config) -> pd.Dat
     out["gdp_usd"] = pd.to_numeric(out["iso3"].map(gdp["gdp_usd"]), errors="coerce")
     out["cost_pct_gdp"] = 100 * out["total_usd"] / out["gdp_usd"]
     out["rank"] = out.groupby("scenario")["cost_pct_gdp"].rank(ascending=False, method="first")
-    columns = ["scenario", "rank", "iso3", "country", "as_exporter_usd", "as_importer_usd",
+    # Central Asia and Armenia: not final until their inland nodes and land gateways exist (Phase 4c).
+    out["provisional"] = out["iso3"].isin(config["incidence"]["provisional"])
+    columns = ["scenario", "rank", "iso3", "country", "provisional", "as_exporter_usd", "as_importer_usd",
                "toll_loss_usd", "total_usd", "gdp_usd", "cost_pct_gdp"]
     return out[columns].sort_values(["scenario", "rank"])
 
@@ -399,9 +463,10 @@ def plot_validation_a(table: pd.DataFrame, compare: list, config: dict, path: Pa
     """Bar chart 'model vs reality' for the Red Sea crisis (SPEC §4.1), relative caps."""
     import plotting as pl
     fig, ax = pl.style(7.2, 4.4)
+    capped = " and ".join(label_of(config, c) for c in table.loc[table["capped_at_observed"], "passage"])
     change_bars(ax, table, compare, config,
                 "Red Sea crisis, 2024: modeled vs observed change in annual tonnes\n"
-                "Model: Bab-el-Mandeb and Panama capped at their observed 2024 change (relative caps)")
+                f"Model: {capped} capped at their observed 2024 change (relative caps)")
     below_legend(ax)
     pl.save(fig, path)
 
@@ -456,14 +521,19 @@ VALIDATION_COLUMNS = ["cap_method", "passage", "capped_at_observed", "observed_c
                       "error_vs_jan_oct_2023_pp"]
 
 
-def validate(network, capacity, base, base_money, references, config, window, capped, passages, compare, title):
+def validate(network, capacity, base, base_money, references, config, window, listed, passages, compare, title):
     """Run one validation with every cap method; print it; return (tables, cost rows, primary table)."""
+    now = observed_level(config, *window)
+    capped, added = caps_for_window(config, now, references[config["scenarios"]["cap_reference"]], listed)
+    threshold = config["scenarios"]["auto_cap"]["threshold_pct"]
+    print(f"\n{title}: capped {', '.join(capped)}; added by the +-{threshold}% rule: {', '.join(added) or 'none'}")
     tables, costs = [], []
     for method in config["scenarios"]["cap_methods"]:
-        table, solution = run_validation(network, capacity, base, references, config, window, capped,
+        table, solution = run_validation(network, capacity, base, references, config, now, capped,
                                          passages, method)
         tables.append(table)
-        costs.append({"cap_method": method, **change_row(title, base_money, money(network, solution))})
+        costs.append({"cap_method": method, **change_row(title, base_money, money(network, solution)),
+                      **parts(network, base, solution, config)})
         show(f"{title} - {method} caps (primary)" if method == "relative" else f"{title} - {method} caps (robustness)",
              table[VALIDATION_COLUMNS], 1)
         print("  fit on the compared, uncapped chokepoints:", fit_summary(table, compare, list(references)))
@@ -482,12 +552,13 @@ def main() -> None:
     passages = singles + list(config.get("passage_groups") or {})
     chokepoints = config["chokepoints"]["capacitated"]
     print("=" * 70)
-    print("CHECKPOINT 4b - validation and scenarios")
+    print("PHASE 4 - validation and scenarios")
     print("=" * 70)
     print(f"Baseline: s = {calibration['s']:.4f}, Panama friction = {calibration['friction']:.2f} USD/t, "
           f"total cost {base_money['total'] / 1e9:,.2f} bn USD/yr")
-    print("Pipelines at baseline (Mt/yr): " + ", ".join(
-        f"{g}: {base.flows.get(g, 0.0) / 1e6:,.1f} of {capacity[g] / 1e6:,.1f}"
+    print("Pipelines at baseline (crude oil only; Mt/yr): " + ", ".join(
+        f"{g}: {base.flows.get(g, 0.0) / 1e6:,.1f} of {capacity[g] / 1e6:,.1f} "
+        f"(spare {(capacity[g] - base.flows.get(g, 0.0)) / 1e6:,.1f})"
         for g in model.pipeline_limits(capacity).index))
 
     # 4.1 Validation A
@@ -520,27 +591,34 @@ def main() -> None:
     plot_validation_b(primaries_b, names_b, spec["validation_2026"]["compare"], config, FIGURES / "validation_2026.png")
 
     # 4.3 Closure value (with decomposition and classification) and 4.5 combined scenarios
-    closure, closed = closures(network, capacity, base, base_money, {label_of(config, c): [c] for c in chokepoints})
+    groups = {label_of(config, c): [c] for c in chokepoints}
+    closure, closed = closures(network, capacity, base, base_money, groups, config)
     closure.to_csv(TABLES / "closure_value.csv", index=False)
-    parts = ["scenario", "rank", "d_total_bn", "d_social_bn", "rerouting_bn", "lost_trade_value_bn",
-             "saved_shipping_bn", "baseline_flow_Mt", "still_served_Mt", "unserved_Mt",
-             "avg_shadow_price_usd_per_t", "rerouting_premium_usd_per_t", "penalty_usd_per_t", "classification"]
+    columns = ["scenario", "rank", "d_total_bn", "d_social_bn", "rerouting_bn", "lost_trade_value_bn",
+               "saved_shipping_bn", "net_lost_trade_bn", "substitutability_index", "classification",
+               "unserved_Mt", "baseline_flow_Mt", "still_served_Mt", "avg_shadow_price_usd_per_t",
+               "rerouting_premium_usd_per_t", "penalty_usd_per_t", "classification_log_rule"]
     show("4.3 Closure value (capacity 0, one at a time), ranked by change in total cost; "
-         "d_social = rerouting + lost trade + saved shipping:", closure[parts])
-    combined, closed_combined = closures(network, capacity, base, base_money, spec["combined"])
+         "d_social = rerouting + net lost trade; index = net lost trade / d_social:", closure[columns])
+    combined, closed_combined = closures(network, capacity, base, base_money, spec["combined"], config)
     combined.to_csv(TABLES / "combined_scenarios.csv", index=False)
-    show("4.5 Combined scenarios:", combined[parts])
+    show("4.5 Combined scenarios:", combined[columns])
+    flows = pd.DataFrame({name: solution.flows.reindex(model.pipeline_limits(capacity).index).fillna(0.0) / 1e6
+                          for name, solution in {**closed, **closed_combined}.items()}).T
+    show("Pipeline use in each closure (Mt/yr; capacity "
+         + ", ".join(f"{g} {v / 1e6:,.1f}" for g, v in model.pipeline_limits(capacity).items()) + "):",
+         flows.rename_axis("scenario").reset_index(), 1)
 
     # 4.4 Value curves
-    curves = value_curves(network, capacity, base_money, chokepoints, spec["value_curve_steps"])
+    curves = value_curves(network, capacity, base, base_money, chokepoints, spec["value_curve_steps"], config)
     curves.to_csv(TABLES / "value_curves.csv", index=False)
     steep = steepness(curves)
     steep.to_csv(TABLES / "value_curves_steepness.csv", index=False)
     show("4.4 Value curves - where they leave zero and their slope (shadow price, USD/t):", steep)
     plot_value_curves(curves, config, FIGURES / "value_curves.png")
 
-    # 4.6 Incidence (all closure and combined scenarios). Central Asia is not reported for now
-    # (human decision after Checkpoint 4: it depends on one Black Sea gateway).
+    # 4.6 Incidence (all closure and combined scenarios). Central Asia and Armenia are marked
+    # provisional = True until Phase 4c (inland nodes with land gateways) is done.
     countries = model.read_processed(config, "demand_countries.csv", keep_default_na=False)
     table_i = incidence_table(network, base, {**closed, **closed_combined}, countries, config)
     table_i.to_csv(TABLES / "incidence.csv", index=False)

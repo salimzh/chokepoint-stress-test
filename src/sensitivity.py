@@ -28,7 +28,9 @@ Variants (factor = config sensitivity.factor = 0.5, i.e. x0.5 and x1.5):
     electricity (HS 2716)                 included
     Europe-US trade off the US West Coast moved to US_E / US_G,
         once with f re-fitted and once with f kept at the base value.
-Every run also records each chokepoint's classification (substitutable or not, SPEC §4.3).
+Every run also records each chokepoint's substitutability index (net lost trade / change in
+social cost) and class (non-substitutable if the index > 0.5; SPEC §4.3), and the class of the
+Checkpoint 4b log rule as a robustness note.
 
 Run from the project folder:   python src/sensitivity.py
 """
@@ -163,11 +165,12 @@ def reassign_europe_us(countries: pd.DataFrame, mapping: pd.DataFrame, rule: dic
 # ---------------------------------------------------------------------------
 # One run
 # ---------------------------------------------------------------------------
-def closure_values(network, capacity, chokepoints: list) -> tuple:
+def closure_values(network, capacity, config: dict) -> tuple:
     """Baseline solution and the closure table (Delta total cost, parts, classification) of each chokepoint."""
     base = model.solve(network, capacity)
     base_money = scenarios.money(network, base)
-    table, _ = scenarios.closures(network, capacity, base, base_money, {c: [c] for c in chokepoints})
+    groups = {c: [c] for c in config["chokepoints"]["capacitated"]}
+    table, _ = scenarios.closures(network, capacity, base, base_money, groups, config)
     return base, base_money, table.set_index("scenario")
 
 
@@ -188,9 +191,9 @@ def describe(base, base_money, calibration, closures: pd.DataFrame) -> dict:
             "n_size_rows_binding": len(size),
             "size_price_median": float(size.median()) if len(size) else 0.0,
             **{f"closure_{c}_bn": v for c, v in values.items()},
-            **{f"lost_share_{c}": closures.loc[c, "lost_trade_value_bn"] / closures.loc[c, "d_social_bn"]
-               for c in values.index},
+            **{f"index_{c}": closures.loc[c, "substitutability_index"] for c in values.index},
             **{f"class_{c}": closures.loc[c, "classification"] for c in values.index},
+            **{f"class_log_{c}": closures.loc[c, "classification_log_rule"] for c in values.index},
             "ranking": " > ".join(scenarios.label_of({}, c) for c in ranking.index)}
 
 
@@ -204,7 +207,7 @@ def run(spec: dict, prepared: dict, base_countries: pd.DataFrame, mapping: pd.Da
         demand = demand_module.demand_table(countries)
     start = time.perf_counter()
     network, capacity, _, calibration = model.baseline(config, demand=demand, friction=spec["friction"])
-    base, base_money, closures = closure_values(network, capacity, config["chokepoints"]["capacitated"])
+    base, base_money, closures = closure_values(network, capacity, config)
     row = {key: spec[key] for key in ("variant", "parameter", "setting")}
     row.update(describe(base, base_money, calibration, closures))
     row["moved_Mt_unscaled"] = moved / 1e6
@@ -238,14 +241,19 @@ def print_report(table: pd.DataFrame) -> None:
           f"lowest rho = {table['spearman_rho'].min():.3f}")
     for r in changed_rows.itertuples():
         print(f"    {r.variant:42s} rho {r.spearman_rho:.3f}: {r.ranking}")
-    classes = [c for c in table.columns if c.startswith("class_")]
-    print("\nClassification (S = substitutable, N = non-substitutable) and lost-trade share of each closure:")
+    chokepoints = [c.replace("index_", "") for c in table.columns if c.startswith("index_")]
+    print("\nSubstitutability index of each closure (net lost trade / change in social cost) and class "
+          "(S = substitutable, N = non-substitutable: index > 0.5):")
     view = table[["variant"]].copy()
-    for column in classes:
-        c = column.replace("class_", "")
+    for c in chokepoints:
         view[c] = [f"{'S' if k == 'substitutable' else 'N'} {100 * share:3.0f}%"
-                   for k, share in zip(table[column], table[f"lost_share_{c}"])]
+                   for k, share in zip(table[f"class_{c}"], table[f"index_{c}"])]
     print(view.to_string(index=False))
+    differ = [(r["variant"], c) for _, r in table.iterrows() for c in chokepoints
+              if r[f"class_{c}"] != r[f"class_log_{c}"]]
+    print(f"Robustness note - the Checkpoint 4b log rule gives a different class in {len(differ)} of "
+          f"{len(table) * len(chokepoints)} closures" + (": " + "; ".join(f"{v} / {c}" for v, c in differ)
+                                                       if differ else ""))
     print("\nPanama and pipeline details (baseline flows, binding rows, Panama closure value):")
     cols = ["variant", "friction_usd_per_t", "panama_flow_Mt", "pipeline_flow_Mt", "binding_capacity",
             "n_size_rows_binding", "size_price_median", "closure_panama_bn", "moved_Mt_unscaled"]

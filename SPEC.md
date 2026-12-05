@@ -162,6 +162,7 @@ Map searoute passage names → PortWatch chokepoint IDs in `config.yaml` (docume
 - Drop intra-region pairs. Drop pairs listed in `config.yaml → land_pairs` (trade mostly by land/pipeline; `ASSUMPTION`, documented).
   - Added by human decision at Checkpoint 2: `land_pairs` = country pairs that share a land border (CEPII Gravity `contig` = 1), intra-EU pairs and intra-EAEU pairs (RUS, KAZ, BLR, KGZ, ARM). Applied at country level, before the region weights. Report the share of BACI tonnes and value removed by each rule.
   - Added by human decision after the demand summary: `land_pairs.sea_exceptions` keeps IND–CHN and CHN–PAK (both directions; Himalayan border, port-to-port bulk trade). Split countries use EXPORT weights for their exports and IMPORT weights for their imports (see 2.2).
+  - Added by human decision after Checkpoint 4b (2026-12-05), **continental Europe** (`land_pairs.continental_europe`, `ASSUMPTION`): trade among Moldova, Ukraine, Belarus, the Western Balkans (Albania, Bosnia and Herzegovina, Montenegro, North Macedonia, Serbia; BACI has no separate Kosovo code), Switzerland, Norway and the EU members is land trade and is dropped. Report its effect (tonnes removed, largest pairs).
 - Missing `q`: impute with median value-per-tonne of the same HS2 chapter; report the share imputed.
 - Report % of world tonnes and value kept in the model.
 - Added by human decision after Checkpoint 3 (2026-12-05), **quantity outliers** (`config.yaml → quantity_cleaning`): a BACI flow with reported q ≥ 1 Mt (`ASSUMPTION`) whose unit value is below 0.2 × the tonne-weighted median unit value of the other flows of the same HS6 product gets q = value / that median. Applied before the imputation. The human suggested the band 0.2×–5×; only the lower side is applied, and only to flows ≥ 1 Mt, because the literal two-sided rule on all flows cuts real cheap bulk (e.g. Guinea → China bauxite) and inflates valuable goods in mixed HS6 codes (documented in `config.yaml`). Report the flows changed and the effect on demand.
@@ -187,6 +188,7 @@ Defaults in `config.yaml` (all flagged `ASSUMPTION` until the human replaces the
     - **Liquid bulk:** the central value uses the VLCC five-year average of 11.74 USD/t (Platts, 21 June 2023, same article). The 20.91 USD/t spot rate of that day was near a peak and is now the upper bound of the sensitivity range.
     - **Drewry WCI:** the figures used (1,027 and 1,171 USD/FEU) are the single route Shanghai → Rotterdam. The composite index on the same AJOT pages is 1,389.5 (5 Oct 2023) and 1,382 (30 Nov 2023). Both are documented as verified on the page by the human.
     - **Capesize (Argus):** the human will verify it.
+  - Changed by human decision after Checkpoint 4b (2026-12-05): the **composite WCI** is the central global container rate and the Shanghai → Rotterdam values are the lower bound (all four figures verified by the human). Both are converted the same way: USD per FEU / 19.66 t, minus the Suez toll, / 10,514 nm (`ASSUMPTION`: the composite, a mix of 8 routes, is treated as the rate of a voyage of the Shanghai → Rotterdam length). Central 0.00606, lower 0.00467 USD per t-nm. Upper bound: the composite on its higher date, 0.00608 (`ASSUMPTION`: no higher sourced pre-crisis figure). Argus Capesize is still pending the human's manual check.
 
 ### 3.3 LP (path-based multicommodity flow)
 Variables: `x[k,r] ≥ 0` tonnes of pair k on route r; `u[k] ≥ 0` unserved tonnes.
@@ -240,14 +242,16 @@ P[k] = lost_trade_factor * V_k / d_k
 
 ### 3.8 Bypass pipelines (added by human decision after Checkpoint 4, 2026-12-05)
 - Liquid bulk only (`config.yaml → pipelines`). Source: US EIA, *World Oil Transit Chokepoints*.
+  - Changed by human decision after Checkpoint 4b (2026-12-05): **crude oil only (HS 2709)**, for all four pipelines. `demand.csv` gets a column `crude` (True/False, `config.yaml → crude_oil`); pairs become k = (o, d, class, energy, crude).
   - **Hormuz bypass:** Saudi East-West (GULF → REDSEA, Yanbu) and UAE Abu Dhabi pipeline (GULF → OMAN, Fujairah), combined capacity about 4.7 million b/d (one capacity row for the two). Iran Goreh–Jask (GULF → OMAN), about 0.3 million b/d.
   - **Suez bypass:** SUMED (REDSEA → MED_E), 2.5 million b/d.
 - Capacity in tonnes per year = million b/d × 10⁶ × 365 / barrels per tonne. The factor 7.33 barrels per tonne is the standard crude oil factor (OPEC, JODI workshop 2019).
 - EIA gives **total capacity, not spare capacity**. Part of it is used in normal times, and those exports are already in the baseline (Saudi exports from REDSEA, UAE exports from OMAN), so the bypass room is overstated. Documented in `docs/parameters.md`.
+  - Decided by the human after Checkpoint 4b: keep the total EIA capacity and keep the pipelines available at baseline (Saudi Red Sea and UAE Fujairah exports are real). Report baseline use and spare capacity (= capacity − baseline use) of each capacity group explicitly → `outputs/tables/baseline_pipelines.csv`. Keep the ×0.5 and no-pipeline sensitivity runs (§4.8).
 - A route may be sea leg → pipeline(s) → sea leg. It never crosses the chokepoint its pipeline bypasses. At most 2 pipelines in a row (`max_chain`, `ASSUMPTION`: East-West then SUMED). For the same pipelines and the same chokepoints crossed, only the shortest route is kept. The routes are in `data/processed/pipeline_routes.csv`.
 - Cost of a pipeline route = sea legs (as any sea route) + tariff × number of pipelines used. Tariff = 5 USD/t per pipeline (`ASSUMPTION`, covers the tariff and the extra port handling). It is a real resource cost, not a transfer. Sensitivity ×0.5 / ×1.5 (§4.8).
 - Each capacity group is one LP row, like a chokepoint (`pipeline_<group>`). Its shadow price is reported with the chokepoints.
-- Test: only liquid bulk uses pipelines; no pipeline route crosses a bypassed chokepoint; pipeline flows ≤ capacity at baseline and with Hormuz and Suez closed.
+- Test: only crude oil uses pipelines; no pipeline route crosses a bypassed chokepoint; pipeline flows ≤ capacity at baseline and with Hormuz and Suez closed.
 
 ### ✅ Checkpoint 3 — print/plot:
 - Baseline total cost (USD), total unserved tonnes.
@@ -271,6 +275,7 @@ Set Bab-el-Mandeb capacity to its **observed 2024 average** (PortWatch). Compare
 ### 4.2 Validation B — 2026 disruptions
 Hormuz capacity at observed level after 2026-03-02; then add Bab-el-Mandeb at observed level after 2026-07-20. Compare predicted vs observed changes; report unserved tonnes and value. → `outputs/figures/validation_2026.png`.
 - Changed by human decision after Checkpoint 4 (2026-12-05): in stage 1 (2026-03-02 → 2026-07-19), Bab-el-Mandeb is also capped at its observed level in the same window (replicate actual conditions). Stage 2 runs 2026-07-20 → the last PortWatch day. Caps and reference windows as in §4.1.
+- Added by human decision after Checkpoint 4b (2026-12-05), **general cap rule for §4.1 and §4.2**: in each validation window, every capacitated chokepoint whose observed change (against the cap reference window, 2019-01 → 2023-10) exceeds ±20% is also capped at its observed level, except the chokepoints being compared: Suez, Cape of Good Hope and the Southeast Asian straits (with their members Malacca and Sunda). Chokepoints named above (e.g. Panama in 2024, −15.5%) stay capped whatever their change. For an observed increase, the cap is only an upper limit (`config.yaml → scenarios.auto_cap`). In Validation B this adds the **Bosporus** to stage 2 (−48.4%).
 
 ### 4.3 Closure value
 For each capacitated chokepoint: capacity = 0 → Δ total cost (USD), unserved tonnes and value. Ranked table → `outputs/tables/closure_value.csv`.
@@ -285,6 +290,12 @@ For each capacitated chokepoint: capacity = 0 → Δ total cost (USD), unserved 
     - rerouting premium = extra shipper cost of all trade still served / tonnes of its trade still served;
     - penalty = tonne-weighted penalty of its trade.
     Operational rule (`ASSUMPTION`): substitutable when |ln(shadow / premium)| < |ln(shadow / penalty)|.
+- Changed by human decision after Checkpoint 4b (2026-12-05): **lost-trade share rule.**
+  - **Substitutability index** = net lost trade / Δ social cost, reported (0–100%) for every chokepoint and every scenario: closures, combined scenarios, validations and value-curve steps.
+    - Net lost trade = value of lost trade − saved shipping, i.e. (b) + (c).
+    - So rerouting cost + net lost trade = Δ social cost, and the index stays between 0 and 1 (`ASSUMPTION`: netting the saved shipping cost out of the lost trade).
+  - A scenario is **non-substitutable** when the index > 0.5 (lost trade > 50% of the closure cost), substitutable otherwise.
+  - The log rule above is kept only as a robustness note (column `classification_log_rule`).
 
 ### 4.4 Value curves
 For each chokepoint: capacity from 100% to 0% in 10% steps → total cost. Plot all curves → `outputs/figures/value_curves.png`. The slope of each curve = shadow price; report where curves become steep.
@@ -295,6 +306,9 @@ For each chokepoint: capacity from 100% to 0% in 10% steps → total cost. Plot 
 ### 4.6 Country incidence
 Allocate each pair's Δcost to exporter and importer countries in proportion to their BACI value within the pair; exporter/importer split from config (default 50/50, `ASSUMPTION`). Rank countries by Δcost / GDP → `outputs/tables/incidence.csv`. Show Central Asia separately.
 - Changed by human decision after Checkpoint 4 (2026-12-05): Central Asia is **not reported for now**. Its results depend on a single Black Sea gateway. Alternative land gateways will be added in a separate phase, and Central Asia will be reported then.
+- Added by human decision after Checkpoint 4b (2026-12-05):
+  - **Armenia** is treated like Central Asia in Phase 4c: an inland node INL_ARM with gateways via Georgia's Black Sea ports and via Iran.
+  - `incidence.csv` keeps the rows of the Central Asian countries and Armenia, with a column `provisional` = True until Phase 4c is done (`config.yaml → incidence.provisional`).
 
 ### 4.7 Extension (ask the human first) — Middle Corridor
 Add a non-sea route CN_E/CN_N → BLACK/EU via Kazakhstan and the Caspian with capacity and cost per tonne from config (the human will provide sourced numbers). Measure how much it reduces costs under each closure.
@@ -308,7 +322,7 @@ Vary shipping cost, holding rate, lost-trade factor and capacity percentile by �
 - Added by human decision after Checkpoint 4 (2026-12-05):
   - **Lost-trade factor:** 0.25, 0.75 and 1.0 (base 0.5). This replaces the lost-trade ×0.5 / ×1.5 runs; 0.25 and 0.75 are the same values.
   - **Pipeline tariff** (§3.8): ×0.5 / ×1.5.
-  - Every run reports the classification of §4.3 (substitutable / non-substitutable) and the lost-trade share of each closure value.
+  - Every run reports the classification of §4.3 (substitutable / non-substitutable) and the lost-trade share of each closure value. After Checkpoint 4b: the substitutability index and its class (index > 0.5), plus the class of the log rule as a robustness note.
 - Added in Phase 4b, listed at Checkpoint 4b for approval: **pipeline capacity ×0.5** (EIA capacity is not spare capacity, §3.8) and **no pipelines** (capacity 0, the Checkpoint 4 model).
 
 ### ✅ Checkpoint 4
@@ -316,6 +330,7 @@ All figures/tables saved; `outputs/results_summary.md` with the key numbers and 
 
 ### ✅ Checkpoint 4b (human decision after Checkpoint 4, 2026-12-05)
 Re-run Phase 4 with the changes marked "after Checkpoint 4" (§3.2, §3.6, §3.8, §4.1–§4.3, §4.6, §4.8, §8). Same outputs, and the same `results_summary.md` rules.
+- After Checkpoint 4b (human decision, 2026-12-05): apply the changes marked "after Checkpoint 4b" (§3.1, §3.2, §3.8, §4.2, §4.3, §4.6, §4.8, §8) and re-run Phase 4 before Phase 4c.
 
 ---
 
@@ -350,4 +365,7 @@ App runs locally; screenshot saved to `outputs/figures/app.png`.
   - Added by human decision after Checkpoint 4 (2026-12-05):
     - **Air cargo:** HS 71 is dropped because it travels by air (§3.6). Other high-value goods also travel by air (e.g. pharmaceuticals, electronics) but stay in the model as sea cargo. Their high value per tonne raises the holding cost and the lost-trade penalty.
     - **Southeast Asia routing:** when traffic avoids Suez and goes around the Cape, searoute sends Asia–Europe ships through Sunda (or Lombok) instead of Malacca. The model therefore moves tonnes between the individual straits that in reality mostly stay in Malacca. This is why the Southeast Asian straits are compared combined (§4.1).
-    - **Bypass pipelines** (§3.8): (i) EIA capacities are total, not spare; part is already used by exports that the baseline ships from REDSEA and OMAN; (ii) pipelines link regions, so any liquid bulk of region GULF can use them (in reality only some exporters' crude oil reaches them; the class `liquid_bulk` also includes LNG and LPG); (iii) the tariff is an `ASSUMPTION`.
+    - **Bypass pipelines** (§3.8): (i) EIA capacities are total, not spare; part is already used by exports that the baseline ships from REDSEA and OMAN; (ii) pipelines link regions, so any liquid bulk of region GULF can use them (in reality only some exporters' crude oil reaches them; the class `liquid_bulk` also includes LNG and LPG); (iii) the tariff is an `ASSUMPTION`. After Checkpoint 4b, only crude oil (HS 2709) may use them, but still the crude of any GULF exporter.
+  - Added by human decision after Checkpoint 4b (2026-12-05):
+    - **Fixed bilateral demand (no supplier switching):** each exporter–importer pair keeps its tonnes, so an importer cannot replace Gulf oil with Atlantic or US oil when Hormuz is closed. The human's view is that this is the main reason the model underestimates the rise at the Cape of Good Hope and misses the Southeast Asian straits in the 2026 validation. A later phase will address it.
+    - **Continental Europe as land trade** (§3.1): part of this trade is seaborne in reality, e.g. Ukrainian grain to Spain and Italy through the Bosporus, or Norwegian exports to Poland across the Baltic.

@@ -28,7 +28,7 @@ Route cost per tonne (SPEC §3.2, by class §3.6):
            + value_per_tonne[k] x holding_rate_per_day x sail_days[r]  holding (cargo's capital
                                                                        is tied up while at sea)
            + panama_friction f (only on routes through Panama, see below)
-           + pipeline tariff x number of pipelines on route r (bypass pipelines, liquid bulk only,
+           + pipeline tariff x number of pipelines on route r (bypass pipelines, crude oil only,
                                                               see pipelines.py)
     P[k]   = lost_trade_factor x value_per_tonne[k]
 
@@ -146,8 +146,8 @@ def observed_annual(daily: pd.DataFrame, config: dict) -> pd.Series:
 @dataclass
 class Network:
     """Everything the LP needs, apart from the capacities."""
-    pairs: pd.DataFrame   # k: o, d, class, energy, tonnes, value_usd, value_per_tonne_usd, penalty, panama_share
-    paths: pd.DataFrame   # variable x[k,r]: k, o, d, class, energy, route_id, passages, pipeline,
+    pairs: pd.DataFrame   # k: o, d, class, energy, crude, tonnes, value_usd, value_per_tonne_usd, penalty, panama_share
+    paths: pd.DataFrame   # variable x[k,r]: k, o, d, class, energy, crude, route_id, passages, pipeline,
                           #                  shipping, toll, holding, friction, pipeline_cost, cost
     crosses: pd.DataFrame  # 1 if path (column) crosses passage (row), else 0
     tolls: dict           # canal -> toll per tonne
@@ -203,8 +203,8 @@ def crossing_matrix(paths: pd.DataFrame) -> pd.DataFrame:
 def build_network(demand: pd.DataFrame, routes: pd.DataFrame, config: dict) -> Network:
     """
     Join demand and routes (sea routes and, if configured, pipeline routes), compute costs,
-    penalties and the crossing matrix. Pipeline routes are kept only for the classes allowed
-    to use pipelines (liquid bulk).
+    penalties and the crossing matrix. Pipeline routes are kept only for crude oil (demand
+    column `crude`, HS 2709; config pipelines.crude_only).
     """
     costs = config["costs"]
     routes = pipelines.with_pipeline_routes(routes, config)
@@ -214,9 +214,9 @@ def build_network(demand: pd.DataFrame, routes: pd.DataFrame, config: dict) -> N
     if pairs["panama_share"].isna().any() or set(pairs["class"]) - set(costs["shipping_cost_per_tonne_nm"]):
         raise RuntimeError("A commodity class has no parameters in config.yaml -> costs")
     pairs["k"] = pairs.index
-    paths = routes.merge(pairs[["o", "d", "k", "class", "energy", "value_per_tonne_usd"]], on=["o", "d"])
+    paths = routes.merge(pairs[["o", "d", "k", "class", "energy", "crude", "value_per_tonne_usd"]], on=["o", "d"])
     if config.get("pipelines"):
-        allowed = paths["class"].isin(config["pipelines"]["classes"])
+        allowed = paths["crude"] if config["pipelines"]["crude_only"] else pd.Series(True, index=paths.index)
         paths = paths[(paths["pipeline"] == "") | allowed]
     paths["passages"] = [tuple(s.split(";")) if s else () for s in paths["passages"]]
     paths = route_costs(paths.sort_values(["k", "route_id"]).reset_index(drop=True), config)
@@ -391,6 +391,23 @@ def unserved(network: Network, solution: Solution) -> dict:
             "value_usd": float(network.pairs["value_per_tonne_usd"] @ solution.u),
             "energy_tonnes": float(solution.u[energy].sum()),
             "energy_value_usd": float(network.pairs["value_per_tonne_usd"].to_numpy()[energy] @ solution.u[energy])}
+
+
+def pipeline_table(solution: Solution, config: dict) -> pd.DataFrame:
+    """
+    Each pipeline capacity group at baseline: capacity (EIA total, not spare), tonnes the model
+    sends through it, spare capacity = capacity - use, utilisation and shadow price (Mt/yr, USD/t).
+    """
+    links = config["pipelines"]["links"]
+    rows = []
+    for group, cap in pipeline_limits(solution.capacity).items():
+        used = solution.flows.get(group, 0.0)
+        names = [name for name, link in links.items() if pipelines.PREFIX + link["group"] == group]
+        rows.append({"group": group, "pipelines": ", ".join(names),
+                     "capacity_Mt": cap / 1e6, "baseline_Mt": used / 1e6, "spare_Mt": (cap - used) / 1e6,
+                     "utilisation": used / cap if cap > 0 else np.nan,
+                     "shadow_price_usd_per_t": solution.shadow_price.get(group, 0.0)})
+    return pd.DataFrame(rows)
 
 
 def pipeline_limits(capacity: pd.Series) -> pd.Series:
@@ -619,11 +636,12 @@ def print_checkpoint(network: Network, solution: Solution, scale: dict, table: p
     print(f"Unserved: {lost['tonnes'] / 1e6:,.2f} Mt, value {lost['value_usd'] / 1e9:,.2f} bn USD "
           f"(energy {lost['energy_tonnes'] / 1e6:,.2f} Mt)")
     print_toll_check(money, observed, config)
-    flows = solution.flows
-    print("\nBypass pipelines (Mt/yr used / capacity):  " + ", ".join(
-        f"{g.replace(pipelines.PREFIX, '')} {flows.get(g, 0.0) / 1e6:,.1f} / {solution.capacity[g] / 1e6:,.1f}"
-        for g in pipeline_limits(solution.capacity).index)
-        + f"   (tariffs {money['pipeline_cost'] / 1e9:,.2f} bn USD/yr)")
+    print(f"\nBypass pipelines at baseline, crude oil only (capacity = EIA total, not spare; tariffs "
+          f"{money['pipeline_cost'] / 1e9:,.2f} bn USD/yr):")
+    print(pipeline_table(solution, config).round(2).to_string(index=False))
+    print("  Crude exports the baseline already ships from the pipelines' exit regions (BACI Mt, before s): "
+          + ", ".join(f"{r.exporter} from {r.from_region} {r.Mt:,.1f}"
+                      for r in pipelines.already_in_baseline(config).itertuples()))
     binding = solution.shadow_price[solution.shadow_price > 1e-9]
     print(f"\nBinding capacity constraints: "
           + (", ".join(f"{p} ({v:,.2f} USD/t)" for p, v in binding.items()) if len(binding) else "none"))
@@ -692,6 +710,7 @@ def main() -> None:
     passages = list(individual_rows(table)["passage"]) + list(pipeline_limits(capacity).index)
     class_table(solution, passages).to_csv(tables / "baseline_flows_by_class.csv", index=False)
     costs_by_class(network, solution).to_csv(tables / "baseline_costs_by_class.csv", index_label="group")
+    pipeline_table(solution, config).to_csv(tables / "baseline_pipelines.csv", index=False)
     pd.DataFrame([{"s": scale["s"], "modeled_Mt": scale["modeled"] / 1e6, "observed_Mt": scale["observed"] / 1e6,
                    "panama_friction_usd_per_t": scale["friction"], "panama_flow_Mt": scale["panama_flow"] / 1e6,
                    "panama_target_Mt": scale["target"] / 1e6}]).to_csv(tables / "calibration.csv", index=False)
@@ -699,7 +718,7 @@ def main() -> None:
     figure = PROJECT_ROOT / "outputs" / "figures" / "baseline_fit.png"
     plot_fit(primary_rows(table, config), figure)
     print(f"\nWrote outputs/tables/baseline_fit.csv, baseline_flows_by_class.csv, "
-          f"baseline_costs_by_class.csv, calibration.csv and {figure}")
+          f"baseline_costs_by_class.csv, baseline_pipelines.csv, calibration.csv and {figure}")
 
 
 if __name__ == "__main__":

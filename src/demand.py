@@ -31,11 +31,15 @@ Steps
 3b. Energy flag for reporting (config.yaml -> energy_reporting): all HS 27
    (oil, gas, coal, petroleum coke), whatever the physical class. Coal is
    carried like dry bulk but counts as energy in the reports.
-4. Add up all products: one row per (exporter a, importer b, class g, energy e).
+3c. Crude flag (config.yaml -> crude_oil): HS 2709, crude oil. Only crude oil
+   may use the bypass pipelines (SPEC §3.8).
+4. Add up all products: one row per (exporter a, importer b, class g, energy e, crude).
 5. Land rules (config.yaml -> land_pairs). Drop a country pair if
      - the two countries share a land border (CEPII Gravity contig = 1), or
      - both are in the EU, or
-     - both are in the Eurasian Economic Union (EAEU).
+     - both are in the Eurasian Economic Union (EAEU), or
+     - both are in continental Europe (the EU members plus Moldova, Ukraine,
+       Belarus, the Western Balkans, Switzerland and Norway).
    Trade of these pairs goes mostly by road, rail or pipeline.
    A few neighbours trade port-to-port by sea (land_pairs.sea_exceptions,
    e.g. India - China across the Himalayas); they are kept.
@@ -47,7 +51,7 @@ Steps
    regions whose weights add up to 1, so no tonne is lost or created.
 7. Drop pairs inside one region (r = s): no long sea voyage, no chokepoint.
 8. Write data/processed/demand.csv:
-       o, d, class, energy, tonnes, value_usd, value_per_tonne_usd
+       o, d, class, energy, crude, tonnes, value_usd, value_per_tonne_usd
    and data/processed/demand_countries.csv (the same, before summing over
    countries: which exporter and importer each region-pair tonne comes from;
    used to share cost changes out to countries in Phase 4.6).
@@ -67,7 +71,9 @@ from download_baci import baci_url, read_country_codes, read_trade
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 RULES = {"contiguous": "land border (Gravity contig = 1)",
          "intra_eu": "both in the EU",
-         "intra_eaeu": "both in the EAEU"}
+         "intra_eaeu": "both in the EAEU",
+         "continental_europe": "both in continental Europe"}
+KEYS = ["class", "energy", "crude"]  # what one demand row is split by, besides its countries or regions
 GENERAL = "general"
 
 
@@ -186,12 +192,12 @@ def add_classes(trade: pd.DataFrame, classes: dict) -> pd.DataFrame:
     return trade.assign(**{"class": trade["k"].map(lookup)})
 
 
-def add_energy(trade: pd.DataFrame, prefixes: list) -> pd.DataFrame:
-    """Column `energy`: True for products whose code starts with an energy prefix (HS 27)."""
-    energy = pd.Series(False, index=trade.index)
+def add_flag(trade: pd.DataFrame, prefixes: list, column: str) -> pd.DataFrame:
+    """Column `column`: True for products whose code starts with one of the prefixes (e.g. energy = HS 27)."""
+    hit = pd.Series(False, index=trade.index)
     for prefix in prefixes:
-        energy |= trade["k"].str.startswith(prefix)
-    return trade.assign(energy=energy)
+        hit |= trade["k"].str.startswith(prefix)
+    return trade.assign(**{column: hit})
 
 
 def is_not_seaborne(trade: pd.DataFrame, prefixes: list) -> pd.Series:
@@ -206,9 +212,9 @@ def is_not_seaborne(trade: pd.DataFrame, prefixes: list) -> pd.Series:
 # Step 4: country pairs
 # ---------------------------------------------------------------------------
 def country_pairs(trade: pd.DataFrame, codes: pd.DataFrame) -> pd.DataFrame:
-    """Sum all products: one row per (exporter, importer, class, energy) with ISO3 codes."""
+    """Sum all products: one row per (exporter, importer, class, energy, crude) with ISO3 codes."""
     trade = trade.assign(tonnes_imputed=trade["tonnes"].where(trade["imputed"], 0.0))
-    pairs = (trade.groupby(["i", "j", "class", "energy"])[["usd", "tonnes", "tonnes_imputed"]].sum()
+    pairs = (trade.groupby(["i", "j"] + KEYS)[["usd", "tonnes", "tonnes_imputed"]].sum()
              .reset_index().rename(columns={"usd": "value_usd"}))
     iso3 = codes.set_index("country_code")["country_iso3"]
     pairs["iso3_o"], pairs["iso3_d"] = pairs["i"].map(iso3), pairs["j"].map(iso3)
@@ -236,12 +242,14 @@ def flag_land_pairs(pairs: pd.DataFrame, contig: pd.DataFrame, land: dict) -> pd
     """Add one True/False column per land rule, and `land` = any rule applies."""
     exceptions = land.get("sea_exceptions") or []
     borders = land_borders(contig, exceptions)
+    europe = set(land["eu"]) | set(land.get("continental_europe") or [])
     kept = {(a, b) for a, b in exceptions} | {(b, a) for a, b in exceptions}
     flagged = pairs.assign(
         sea_exception=[(a, b) in kept for a, b in zip(pairs["iso3_o"], pairs["iso3_d"])],
         contiguous=[(a, b) in borders for a, b in zip(pairs["iso3_o"], pairs["iso3_d"])],
         intra_eu=pairs["iso3_o"].isin(land["eu"]) & pairs["iso3_d"].isin(land["eu"]),
-        intra_eaeu=pairs["iso3_o"].isin(land["eaeu"]) & pairs["iso3_d"].isin(land["eaeu"]))
+        intra_eaeu=pairs["iso3_o"].isin(land["eaeu"]) & pairs["iso3_d"].isin(land["eaeu"]),
+        continental_europe=pairs["iso3_o"].isin(europe) & pairs["iso3_d"].isin(europe))
     if not land["contiguous"]:
         flagged["contiguous"] = False
     flagged["land"] = flagged[list(RULES)].any(axis=1)
@@ -292,9 +300,9 @@ def to_region_pairs(pairs: pd.DataFrame, mapping: pd.DataFrame) -> pd.DataFrame:
 
 
 def demand_table(shared: pd.DataFrame) -> pd.DataFrame:
-    """Sum over country pairs: one row per (o, d, class, energy), o != d."""
+    """Sum over country pairs: one row per (o, d, class, energy, crude), o != d."""
     between = shared[shared["o"] != shared["d"]]
-    demand = between.groupby(["o", "d", "class", "energy"])[["tonnes", "value_usd"]].sum().reset_index()
+    demand = between.groupby(["o", "d"] + KEYS)[["tonnes", "value_usd"]].sum().reset_index()
     demand["value_per_tonne_usd"] = demand["value_usd"] / demand["tonnes"]
     return demand
 
@@ -413,6 +421,10 @@ def print_summary(trade: pd.DataFrame, dropped: pd.DataFrame, median: pd.Series,
     print(f"\nEnergy (HS 27 except electricity; reporting only): {energy['tonnes'].sum() / 1e9:.2f} billion t = "
           f"{pct(energy['tonnes'].sum(), demand['tonnes'].sum())} of kept tonnes; by class (Mt): "
           + str((energy.groupby("class")["tonnes"].sum() / 1e6).round(1).to_dict()))
+    crude = demand[demand["crude"]]
+    print(f"Crude oil (HS 2709; the only cargo allowed in the bypass pipelines): {crude['tonnes'].sum() / 1e9:.2f} "
+          f"billion t = {pct(crude['tonnes'].sum(), demand['tonnes'].sum())} of kept tonnes; from GULF: "
+          f"{crude.loc[crude['o'] == 'GULF', 'tonnes'].sum() / 1e6:,.1f} Mt")
 
     print("\nTop 10 region pairs by tonnes (all classes):")
     print(totals.nlargest(10, "Mt").round(1).to_string(index=False))
@@ -437,13 +449,14 @@ def prepared_trade(config: dict) -> dict:
 
 def build_demand(prepared: dict, config: dict) -> dict:
     """
-    Steps 3-7 for one configuration (classes, energy, not-seaborne list, land rules).
-    Returns demand (o, d, class, energy), the country-level table behind it, and the
+    Steps 3-7 for one configuration (classes, energy and crude flags, not-seaborne list, land rules).
+    Returns demand (o, d, class, energy, crude), the country-level table behind it, and the
     pieces the summary prints. The sensitivity runs call this with changed configs.
     """
     processed = PROJECT_ROOT / config["paths"]["processed_dir"]
     trade = add_classes(prepared["trade"], config["commodity_classes"])
-    trade = add_energy(trade, config["energy_reporting"])
+    trade = add_flag(trade, config["energy_reporting"], "energy")
+    trade = add_flag(trade, config["crude_oil"], "crude")
     not_cargo = is_not_seaborne(trade, config.get("not_seaborne") or [])
     dropped, trade = trade[not_cargo], trade[~not_cargo]
     pairs = flag_land_pairs(country_pairs(trade, prepared["codes"]),
@@ -453,7 +466,7 @@ def build_demand(prepared: dict, config: dict) -> dict:
     if abs(shared["tonnes"].sum() - pairs.loc[~pairs["land"], "tonnes"].sum()) > 1e-6 * pairs["tonnes"].sum():
         raise RuntimeError("Tonnes were lost or created when sharing countries out to regions")
     countries = shared.loc[shared["o"] != shared["d"],
-                           ["o", "d", "class", "energy", "iso3_o", "iso3_d", "tonnes", "value_usd"]]
+                           ["o", "d"] + KEYS + ["iso3_o", "iso3_d", "tonnes", "value_usd"]]
     return {"demand": demand_table(shared), "countries": countries, "trade": trade,
             "dropped": dropped, "pairs": pairs, "shared": shared}
 

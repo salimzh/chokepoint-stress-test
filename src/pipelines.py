@@ -1,5 +1,5 @@
 """
-Bypass pipelines: extra routes for liquid bulk that avoid a chokepoint (SPEC.md §3.8).
+Bypass pipelines: extra routes for crude oil that avoid a chokepoint (SPEC.md §3.8).
 
 A pipeline links two regions, e.g. Saudi Arabia's East-West pipeline links GULF
 (inside Hormuz) to REDSEA (Yanbu). Oil can then go
@@ -16,7 +16,8 @@ Rules:
     (oil does not sail through Hormuz to reach a pipeline that avoids Hormuz);
   * for the same pipelines and the same chokepoints crossed, only the shortest
     combination of sea legs is kept (the longer ones cost more and are never chosen);
-  * only the classes in config pipelines.classes (liquid bulk) may use them.
+  * only crude oil (HS 2709, demand column `crude`; config pipelines.crude_only) may use them
+    (the model drops the pipeline routes of every other pair).
 
 Capacity: each capacity group (e.g. East-West + Abu Dhabi together) is one LP row,
 written like a chokepoint: the group's name is added to the route's passages, and
@@ -121,16 +122,16 @@ def with_pipeline_routes(routes: pd.DataFrame, config: dict) -> pd.DataFrame:
 
 def already_in_baseline(config: dict) -> pd.DataFrame:
     """
-    Liquid-bulk exports that the baseline already ships from the pipelines' exit regions:
+    Crude oil exports that the baseline already ships from the pipelines' exit regions:
     Saudi exports from REDSEA and UAE exports from OMAN (BACI tonnes, before the scale factor).
     Part of the pipelines' capacity carries these tonnes in reality, so the bypass room is overstated.
     """
     countries = pd.read_csv(PROJECT_ROOT / config["paths"]["processed_dir"] / "demand_countries.csv",
                             keep_default_na=False)
-    liquid = countries[countries["class"].isin(config["pipelines"]["classes"])]
+    crude = countries[countries["crude"].astype(str) == "True"]  # read without NA parsing: text True/False
     rows = []
     for iso3, region in (("SAU", "REDSEA"), ("ARE", "OMAN")):
-        part = liquid[(liquid["iso3_o"] == iso3) & (liquid["o"] == region)]
+        part = crude[(crude["iso3_o"] == iso3) & (crude["o"] == region)]
         rows.append({"exporter": iso3, "from_region": region, "Mt": part["tonnes"].sum() / 1e6})
     return pd.DataFrame(rows)
 
@@ -149,7 +150,7 @@ def main() -> None:
     print(pairs.groupby("pipeline").agg(routes=("pair", "size"), region_pairs=("pair", "nunique")).to_string())
     print("\nExample, GULF -> EU_N:")
     print(table[(table["o"] == "GULF") & (table["d"] == "EU_N")].to_string(index=False))
-    print("\nLiquid exports the baseline already ships from the pipelines' exit regions (BACI Mt, unscaled):")
+    print("\nCrude exports the baseline already ships from the pipelines' exit regions (BACI Mt, unscaled):")
     print(already_in_baseline(config).round(1).to_string(index=False))
     print(f"\nWrote {processed / 'pipeline_routes.csv'}")
 

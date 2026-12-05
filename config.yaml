@@ -102,6 +102,11 @@ land_pairs:
   # KEPT (both directions). ASSUMPTION (human decision after the demand summary, 2026-12-05):
   # Himalayan border, port-to-port bulk trade (e.g. Indian iron ore to China, 2024: 35 Mt).
   sea_exceptions: [[IND, CHN], [CHN, PAK]]
+  # rule 4: both countries in continental Europe. ASSUMPTION (human decision after Checkpoint 4b, 2026-12-05):
+  #   trade among Moldova, Ukraine, Belarus, the Western Balkans, Switzerland, Norway and the EU members is
+  #   land trade. Western Balkans = Albania, Bosnia and Herzegovina, Montenegro, North Macedonia, Serbia
+  #   (BACI has no separate code for Kosovo). The EU members are the list of rule 2.
+  continental_europe: [MDA, UKR, BLR, ALB, BIH, MNE, MKD, SRB, CHE, NOR]
 
 # -----------------------------------------------------------------------------
 # Phase 3.6 — commodity classes (SPEC.md §3.6; human decision after Checkpoint 3, 2026-12-05)
@@ -150,6 +155,9 @@ not_seaborne: ["2716", "71"]
 # after Checkpoint 3 (2026-12-05): energy = all HS 27 except electricity (dropped above), including coal
 # and petroleum coke, whatever their physical class.
 energy_reporting: ["27"]
+# Crude oil, flagged in demand.csv (column `crude`): the only cargo allowed in the bypass pipelines.
+# source: human decision after Checkpoint 4b (2026-12-05): "restrict all four pipelines to crude oil (HS 2709)".
+crude_oil: ["2709"]
 
 # BACI quantity outliers (SPEC §3.1). source: human decision after Checkpoint 3 (2026-12-05), after
 # UAE -> Thailand crude oil 2024 was found reporting 151.7 Mt for 14.75 bn USD (97 USD/t).
@@ -279,20 +287,28 @@ costs:
     #   since the start of June") -> 0.00188 per nm. Read on the page: Argus Tanker Freight, 25 Oct 2023,
     #   Ras Tanura-Ningbo 270kt WS 54.00 = 14.22 USD/t (inside the range).
     liquid_bulk: 0.00201
-    # General / containerised. Drewry World Container Index, the SINGLE ROUTE Shanghai -> Rotterdam (10,514 nm,
-    #   via Suez), not the composite index: 1,027 USD per 40ft (5 Oct 2023) to 1,171 USD per 40ft (30 Nov 2023),
-    #   both before the Red Sea crisis (AJOT pages; verified on the page by the human after Checkpoint 4, where
-    #   the composite reads 1,389.5 and 1,382 USD per 40ft; the composite mixes 8 routes, so it is not divided
-    #   by one route's length). Tonnes per 40ft = 2 TEU x 9.83 t per loaded TEU (Eurostat, EU27 2023,
-    #   read from the API: 772.4 Mt of goods in large containers, table mar_mg_am_cwhc, / 78.59 M loaded TEU =
-    #   96.68 M total - 18.09 M empty, table mar_mg_am_cvh) = 19.66 t -> 52.2-59.6 USD/t; minus the Suez toll
-    #   (6.79 USD/t, added separately by the model) = 45.4-52.8 USD/t -> 0.00432-0.00502 per nm; midpoint 0.0047.
-    general: 0.0047
+    # General / containerised. Drewry World Container Index (WCI), AJOT pages, both dates before the Red Sea
+    #   crisis, all four figures verified on the page by the human (after Checkpoints 4 and 4b):
+    #     composite WCI:                1,389.5 USD per 40ft (5 Oct 2023), 1,382 USD per 40ft (30 Nov 2023)
+    #     route Shanghai -> Rotterdam:  1,027 USD per 40ft (5 Oct 2023),   1,171 USD per 40ft (30 Nov 2023)
+    #   source: human decision after Checkpoint 4b: the composite is the CENTRAL global container rate, the
+    #   Shanghai -> Rotterdam values are the LOWER bound.
+    #   Conversion (the same for every figure). Tonnes per 40ft = 2 TEU x 9.83 t per loaded TEU (Eurostat, EU27
+    #   2023, read from the API: 772.4 Mt of goods in large containers, table mar_mg_am_cwhc, / 78.59 M loaded
+    #   TEU = 96.68 M total - 18.09 M empty, table mar_mg_am_cvh) = 19.66 t. USD per t, minus the Suez toll
+    #   (6.79 USD/t, added separately by the model), divided by the Shanghai -> Rotterdam length (10,514 nm,
+    #   via Suez). ASSUMPTION: the composite (a mix of 8 east-west routes) is treated as the rate of a voyage of
+    #   that length, like the route figures.
+    #     central: composite mean 1,385.75 -> 70.49 - 6.79 = 63.70 USD/t -> 0.00606 per nm
+    #     lower:   Shanghai -> Rotterdam mean 1,099 -> 55.90 - 6.79 = 49.11 USD/t -> 0.00467 per nm
+    #     upper:   composite on its higher date, 1,389.5 -> 70.68 - 6.79 = 63.89 USD/t -> 0.00608 per nm
+    #              (ASSUMPTION: no higher sourced pre-crisis figure; the shipping cost x1.5 run covers larger rates)
+    general: 0.00606
   # Low and high ends of the ranges above, for the 4.8 sensitivity analysis (same sources).
   shipping_cost_range_per_tonne_nm:
     dry_bulk: [0.00198, 0.00272]
     liquid_bulk: [0.00188, 0.00358]   # 11.0 and 20.91 USD/t on 5,844 nm
-    general: [0.00432, 0.00502]
+    general: [0.00467, 0.00608]       # Shanghai -> Rotterdam mean; composite on its higher date (see above)
   # Canal tolls per tonne of CARGO = official toll revenue / official cargo tonnage (one average per canal;
   # real tolls differ by ship type). Both read on the source pages (docs/parameters.md). Note: the canal
   # authorities also publish ship-size tonnages (Suez net tonnage 1.41 bn; Panama PC/UMS 511 M); those are
@@ -364,7 +380,11 @@ pipelines:
   #   per barrel. Counted as a real resource cost (not a transfer).
   tariff_usd_per_t: 5.0
   max_chain: 2         # ASSUMPTION: at most two pipelines in a row (East-West then SUMED)
-  classes: [liquid_bulk]  # source: human decision after Checkpoint 4 ("liquid bulk only")
+  # Only pairs flagged `crude` (crude_oil above) may use pipeline routes. source: human decision after
+  # Checkpoint 4b (was: all liquid bulk, human decision after Checkpoint 4). Total EIA capacity is kept and the
+  # pipelines stay open at baseline (human decision after Checkpoint 4b: Saudi Red Sea and UAE Fujairah
+  # exports are real); baseline use and spare capacity are reported (outputs/tables/baseline_pipelines.csv).
+  crude_only: true
 
 # -----------------------------------------------------------------------------
 # Phase 3.4 — chokepoint capacities and the demand scale factor s
@@ -426,6 +446,14 @@ scenarios:
     pre_crisis: ["2019-01-01", "2023-10-31"]  # source: SPEC §3.4
     jan_oct_2023: ["2023-01-01", "2023-10-31"]  # source: human decision ("the last pre-crisis months")
   cap_reference: pre_crisis
+  # General cap rule (human decision after Checkpoint 4b, 2026-12-05): in each validation window, every
+  # capacitated chokepoint whose observed change (vs cap_reference) is larger than +-threshold_pct is capped at
+  # its observed level too, except the chokepoints being compared (and the members of compared groups).
+  # Chokepoints listed in capped_at_observed are capped whatever their change (e.g. Panama 2024, -15.5%).
+  # A cap can only limit traffic: for an observed increase the cap is an upper limit and forces nothing.
+  auto_cap:
+    threshold_pct: 20                              # source: human decision after Checkpoint 4b
+    never_capped: [suez, south_africa, se_asian_straits]  # source: human decision ("the ones being compared")
   value_curve_steps: [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.0]  # source: SPEC §4.4 (100% to 0% in 10% steps of Cap)
   combined:                      # source: SPEC §4.5 (each list is closed together: capacity 0)
     Hormuz + Bab-el-Mandeb: [ormuz, babalmandab]
@@ -435,24 +463,43 @@ scenarios:
 incidence:                       # SPEC §4.6
   exporter_share: 0.5            # ASSUMPTION: SPEC §4.6 default (exporter / importer split of each pair's cost change 50/50)
   # source: SPEC §4.6 ("show Central Asia separately"). NOT reported for now (human decision after Checkpoint 4,
-  # 2026-12-05): their results depend on a single Black Sea gateway; alternative land gateways come in a later phase.
+  # 2026-12-05): their results depend on a single Black Sea gateway; alternative land gateways come in Phase 4c.
   central_asia: [KAZ, KGZ, TJK, TKM, UZB]
+  # Rows of these countries in incidence.csv get provisional = True until Phase 4c (inland nodes with land
+  # gateways) is done and approved. source: human decision after Checkpoint 4b (Central Asia + Armenia).
+  provisional: [KAZ, KGZ, TJK, TKM, UZB, ARM]
   # Toll revenue is a transfer: when a closure changes Suez or Panama toll revenue, that change is a gain or loss
   # of the canal's country (costs.toll_recipient). source: human decision at Checkpoint 2 (tolls are transfers).
   toll_country: {suez: EGY, panama: PAN}  # source: costs.toll_recipient (Egypt, Panama) as ISO3 codes
+
+# Exchange rates (for Phase 4c costs given in local currency). source: human request after Checkpoint 4b.
+currency:
+  # source: National Bank of Kazakhstan, "Official exchange rates, 2025", file published 05.01.2026,
+  #   https://nationalbank.kz/file/download/115791 (linked from "Official Foreign Exchange Rates on average for
+  #   the period", https://nationalbank.kz/en/news/oficialnye-kursy); row "1 US DOLLAR", column "2025" = 521.59
+  #   (read from the file; cached at data/raw/nbk/official_rates_average_2025.xlsx). Note in the file: "The
+  #   average exchange rate for the period is calculated as the arithmetic average for the working days of the
+  #   period." The NBK macroeconomic survey (November 2026 results) gives 521.6 for 2025 (fact).
+  kzt_per_usd_2025: 521.59
 
 # Groups of passages reported together (human decision after Checkpoint 4): flows and observed tonnes are
 # summed. Malacca + Sunda + Lombok = "Southeast Asian straits" (primary); individual straits are secondary.
 passage_groups:
   se_asian_straits: [malacca, sunda]   # sunda = PortWatch Sunda + Lombok
 
-# Closure classification (SPEC §4.3, human decision after Checkpoint 4). For a closed chokepoint c:
-#   average shadow price  = (change in total cost) / (baseline tonnes through c)
-#                           (= the area under its shadow-price curve per tonne of capacity removed)
-#   rerouting premium     = extra shipper cost of the trade still served / tonnes of c's trade still served
-#   penalty               = tonne-weighted lost-trade penalty of the trade through c at baseline
-# c is "substitutable" when the average shadow price is closer to the rerouting premium than to the penalty
-# (on a log scale), "non-substitutable" otherwise. ASSUMPTION: this operational rule.
+# Substitutability (SPEC §4.3; human decision after Checkpoint 4b, 2026-12-05). Every scenario's change in
+# social cost (real resource cost + lost trade) is split into
+#   rerouting cost   = extra real cost of the trade still served
+#   net lost trade   = value of the lost trade (penalty x unserved tonnes) - the shipping cost it no longer pays
+# so that rerouting + net lost trade = change in social cost.
+# substitutability index = net lost trade / change in social cost (0 to 1; 0 = all rerouting, 1 = all lost).
+# A closure is "non-substitutable" when the index > threshold, "substitutable" otherwise.
+# ASSUMPTION: netting the saved shipping cost out of the lost trade (so the index stays between 0 and 1).
+# Robustness note only: the Checkpoint 4b log rule (average shadow price closer, on a log scale, to the
+# rerouting premium than to the lost-trade penalty) is still reported as classification_log_rule.
+classification:
+  rule: lost_trade_share
+  threshold: 0.5          # source: human decision after Checkpoint 4b ("lost trade > 50% of the closure cost")
 
 sensitivity:                     # SPEC §4.8
   factor: 0.5                    # source: SPEC §4.8 (vary by +-50%)
