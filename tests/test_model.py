@@ -195,3 +195,59 @@ def test_central_asia_gateways(baseline):
     check = central_asia.iranian_gateway_check(network, model.solve(network, closed), config)
     assert check["routes_outside_gulf_not_crossing_hormuz"] == 0
     assert check["ir_bnd_outside_gulf_Mt"] <= 1e-6
+
+
+def test_penalty_floor_and_land_holding(baseline):
+    """
+    Checkpoint 4c review: (i) the lost-trade penalty is the revealed-preference floor
+    P[k] = cheapest route cost of k + lost_trade_factor x value per tonne, so no pair outside the
+    Central Asian gateways (which bind at baseline) is left unserved; (ii) rail legs of gateway routes
+    count their days on land in the holding cost, pipelines do not.
+    """
+    config, network, capacity = baseline
+    pairs, paths = network.pairs, network.paths
+    cheapest = paths.groupby("k")["cost"].min().reindex(pairs["k"]).to_numpy()
+    expected = cheapest + config["costs"]["lost_trade_factor"] * pairs["value_per_tonne_usd"].to_numpy()
+    assert np.allclose(pairs["penalty"].to_numpy(), expected)
+    solution = model.solve(network, capacity)
+    nodes = set(config["central_asia"]["inland_nodes"].values())
+    inland = (pairs["o"].isin(nodes) | pairs["d"].isin(nodes)).to_numpy()
+    assert solution.u[~inland].sum() <= 1e-6 * pairs["tonnes"].sum()   # 0 up to the solver precision
+    mode = paths["link"].map({link: spec["mode"] for link, spec in config["central_asia"]["links"].items()})
+    assert (paths.loc[mode == "rail", "land_days"] > 0).all()
+    assert (paths.loc[mode != "rail", "land_days"] == 0).all()
+    holding = paths["value_per_tonne_usd"] * config["costs"]["holding_rate_per_day"] * (paths["sail_days"] + paths["land_days"])
+    assert np.allclose(paths["holding"], holding)
+
+
+def test_switching_model(baseline):
+    """
+    Phase 4d (Model S): every crude importer is one demand unit with D_j = its baseline crude
+    imports; at the Model S baseline no exporter ships more than S_i, no b-copy more than B_ij,
+    and the e-copies cost exactly delta more than the b-copies of the same route. delta in
+    config.yaml agrees with the Pink Sheet file (data/processed/crude_spread_2024.csv).
+    """
+    import switching
+
+    config, network, capacity = baseline
+    delta = config["switching"]["delta_usd_per_t"]
+    spread = model.read_processed(config, f"crude_spread_{config['switching']['spread_year']}.csv")
+    assert round(spread["abs_spread"].mean() * config["pipelines"]["barrels_per_tonne"], 2) == pytest.approx(delta)
+    crude = switching.crude_pairs(network)
+    network_s = switching.model_s(network, config, delta)
+    units = network_s.pairs[network_s.pairs["crude"].astype(bool)].set_index("d")
+    assert np.allclose(units["tonnes"], crude.groupby("d")["tonnes"].sum().reindex(units.index))
+    assert len(network_s.pairs) == len(network.pairs) - len(crude) + crude["d"].nunique()
+    solution = model.solve(network_s, capacity)
+    paths = network_s.paths.assign(x=solution.x)
+    crude_paths = paths[paths["copy"] != ""]
+    supply = crude.groupby("o")["tonnes"].sum()
+    shipped = crude_paths.groupby("o")["x"].sum()
+    assert (shipped <= supply.reindex(shipped.index) * (1 + 1e-6) + 1.0).all()
+    b = crude_paths[crude_paths["copy"] == "b"].groupby(["o", "d"]).agg(x=("x", "sum"), B=("B", "first"))
+    assert (b["x"] <= b["B"] * (1 + 1e-6) + 1.0).all()
+    key = ["o", "d", "route_id"]
+    both = crude_paths[crude_paths["copy"] == "b"].merge(crude_paths[crude_paths["copy"] == "e"], on=key,
+                                                          suffixes=("_b", "_e"))
+    assert len(both) > 0
+    assert np.allclose(both["cost_e"] - both["cost_b"], delta)

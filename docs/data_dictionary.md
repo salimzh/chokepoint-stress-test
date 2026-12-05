@@ -288,13 +288,14 @@ For inspection only: `src/model.py` computes the same land legs itself from `con
 | `port`, `region` | | Gateway port and the model region whose sea routes follow |
 | `group` | | Capacity row (`gw_...`; empty = no limit, Armenia → Poti) |
 | `km`, `km_source` | km | Land distance and where it comes from (TITR or CPC distance, or great circle × circuity) |
+| `days`, `days_source` | days | Days on the land leg, for the holding cost (since the Checkpoint 4c review): the TITR transit time where there is one, otherwise km / 261.2 km per day; pipelines 0 |
 | `usd_per_tkm` | USD per t-km | Rail rate of the class, or the pipeline tariff |
 | `handling_usd_per_t` | USD/t | Port handling (rail only) |
 | `caspian_extra_usd_per_t` | USD/t | Extra cost of the Caspian crossing (Middle Corridor, BTC): rate × 389 km × (1/0.775 − 1) |
 | `land_usd_per_t` | USD/t | Land cost = rate × km + handling + Caspian extra |
 
 ### `data/processed/gateway_routes.csv` (Phase 4c, made by `src/gateways.py`)
-For inspection only: `src/model.py` builds the same routes itself. Every gateway route in the format of `routes.csv`, plus `link`: 6,260 routes over 336 (inland node, region) pairs. A route = land leg + a candidate sea route from the link's port region (empty sea leg when the partner is in that region). `route_id` starts at 200. `passages` = the sea route's passages + the gateway label + the capacity row (e.g. `G_MC_POTI;bosporus;gw_titr`). `length_nm` and `sail_days` count the sea leg only. Pipeline links appear only as exports.
+For inspection only: `src/model.py` builds the same routes itself. Every gateway route in the format of `routes.csv`, plus `link`: 6,260 routes over 336 (inland node, region) pairs. A route = land leg + a candidate sea route from the link's port region (empty sea leg when the partner is in that region). `route_id` starts at 200. `passages` = the sea route's passages + the gateway label + the capacity row (e.g. `G_MC_POTI;bosporus;gw_titr`). `length_nm` and `sail_days` count the sea leg only (the model adds the land days of `gateway_land_legs.csv` to the holding cost). Pipeline links appear only as exports.
 
 ## 5. Phase 4 outputs (made by `src/scenarios.py` and `src/sensitivity.py`)
 
@@ -322,12 +323,12 @@ Common definitions:
 | `combined_scenarios.csv` (§4.5) | Hormuz + Bab-el-Mandeb, Suez + Panama, Malacca alone | as `closure_value.csv` |
 | `value_curves.csv` (§4.4) | chokepoint × capacity share 1.0…0.0 | `chokepoint`, `capacity_share`, `capacity_Mt`, `flow_Mt`, `d_total_bn`, `shadow_price_usd_per_t` (slope of the curve), `unserved_Mt`, `substitutability_index` and `borderline` (of that step) |
 | `value_curves_steepness.csv` (§4.4) | one per chokepoint | `binds_from_share` (largest capacity share with a shadow price > 0), `price_at_80`, `price_at_50`, `price_at_20` (shadow price, USD/t, at 80/50/20% of capacity), `closure_d_total_bn` |
-| `incidence.csv` (§4.6) | scenario × country | `scenario` (closures and combined), `rank` (1 = largest cost / GDP), `iso3`, `country`, `provisional` (True for KAZ, KGZ, TJK, TKM, UZB and ARM until Checkpoint 4c is approved; their land gateways exist since Phase 4c), `as_exporter_usd`, `as_importer_usd` (each pair's cost change shared 50/50, then by the country's BACI value share in the pair), `toll_loss_usd` (Suez → EGY, Panama → PAN), `total_usd`, `gdp_usd`, `cost_pct_gdp`. Summed over countries, `total_usd` = `d_social_bn` |
+| `incidence.csv` (§4.6) | scenario × country | `scenario` (closures and combined), `rank` (1 = largest cost / GDP), `iso3`, `country`, `provisional` (True for the countries in `config.yaml` → `incidence.provisional`; empty since the Checkpoint 4c review, so always False), `as_exporter_usd`, `as_importer_usd` (each pair's cost change shared 50/50, then by the country's BACI value share in the pair), `toll_loss_usd` (Suez → EGY, Panama → PAN), `total_usd`, `gdp_usd`, `cost_pct_gdp`. Summed over countries, `total_usd` = `d_social_bn` |
 | `sensitivity.csv` (§4.8) | base run, then one per variant | `variant`, `parameter`, `setting`; re-fitted `s` and `friction_usd_per_t`; `panama_flow_Mt`, `base_total_bn`, `base_real_bn`, `base_unserved_Mt` (baseline of the run); `pipeline_flow_Mt` (baseline tonnes per pipeline capacity group, `group:Mt`); `binding_capacity` (capacity rows binding at baseline, chokepoints and pipeline groups, `name:shadow price`), `n_size_rows_binding` and `size_price_median` (Panama ship-size rows); `closure_<chokepoint>_bn` (Δ total cost of closing it, bn USD/yr); `index_<chokepoint>` (substitutability index of that closure); `class_<chokepoint>` (`substitutable` / `non-substitutable`: index > 0.5); `borderline_<chokepoint>` (index 0.45 to 0.55); `clipped_<chokepoint>` (index clipped to [0, 1], see `index_clipped`); `class_log_<chokepoint>` (log rule, robustness note); `ranking`; `moved_Mt_unscaled` (Europe–US runs: tonnes moved off US_W, before s); `seconds`; `spearman_rho` (rank correlation of the closure values with the base run); `same_ranking` |
 
 ## 6. Phase 4c outputs (made by `src/central_asia.py`)
 
-Scenario labels: `S1 baseline`, `S2 Bosporus closed`, `S3 Russian rail restricted (dry bulk -97%)`, `S4 Hormuz closed`, `S5 Hormuz + Bab-el-Mandeb + Russian rail restricted`, then `S6.1 policy + …` to `S6.5 policy + …` (the same with the Middle Corridor at 10 Mt and Kazakh BTC at 7 Mt). Every change is against S1.
+Scenario labels: `S1 baseline`, `S2 Bosporus closed`, `S3 Russian rail restricted (dry bulk -97%)`, `S4 Hormuz closed`, `S5 Hormuz + Bab-el-Mandeb at observed 2026 levels + Russian rail restricted` (caps of validation B stage 2: relative method, ±20% rule, so the Bosporus too), `S5-worst Hormuz + Bab-el-Mandeb closed + Russian rail restricted`, then `S6.1 policy + …` to `S6.5-worst policy + …` (the same with the Middle Corridor at 10 Mt and Kazakh BTC at 7 Mt). Every change is against S1.
 
 | File | Rows | Columns |
 |---|---|---|
@@ -337,4 +338,29 @@ Scenario labels: `S1 baseline`, `S2 Bosporus closed`, `S3 Russian rail restricte
 | `ca_gateway_shadow_prices.csv` | scenario × gateway capacity row | `row` (`gw_cpc`, `gw_btc`, `gw_titr`, `gw_atyrau_samara`, `gw_ru_rail`, `gw_cn_lyg`, `gw_ir`; `gw_ru_rail_dry` in the restricted scenarios), `capacity_Mt`, `flow_Mt`, `utilisation`, `shadow_price_usd_per_t` |
 | `ca_gateway_flows.csv` | scenario × node × link × direction | `dry_bulk`, `general`, `liquid_bulk`, `total` (Mt/yr), `label`, `group` |
 | `ca_binding_gateway.csv` | scenario × country | `binding_gateway` (the gateway row with the largest tonnes × shadow price on the country's cheapest routes at shadow prices; `none` if no gateway row binds), `gateway_shadow_price_usd_per_t`, `gateway_tonnes_held_Mt` (tonnes whose cheapest route crosses it), `gateway_weight_bn` (tonnes × shadow price); the same for the largest non-gateway row (`binding_other`, …); `demand_Mt` (the country's scaled demand) |
-| `ca_sensitivity.csv` | variant × scenario | `parameter`, `setting`, `s` (re-fitted, Panama friction kept), `scenario`, `d_social_world_bn`, `ca5_total_bn`, `ca5_total_pct_gdp`, `<ISO3>_pct_gdp`, `price_<row>` (gateway shadow prices) |
+| `ca_gateway_validation_s1.csv` | as `ca_gateway_validation.csv` | the same validation in the sensitivity run with s = 1 for every pair with an inland node (other pairs keep s); `modeled_Mt` is then in BACI tonnes for the inland nodes' trade, so there is no `modeled_unscaled_Mt` column |
+| `ca_s5_caps.csv` | one per chokepoint capped in S5 | `scenario`, `chokepoint`, `baseline_flow_Mt` (S1), `capacity_Mt` (uncapped), `cap_Mt` (= S1 flow × observed 2026 level / pre-crisis level), `cap_vs_baseline_flow_pct` |
+| `ca_sensitivity.csv` | variant × scenario | `parameter`, `setting`, `s` (re-fitted, Panama friction kept; the run "scale factor for INL_ pairs" uses s = 1 for every pair with an inland node and the central s for the others), `scenario`, `d_social_world_bn`, `unserved_world_Mt`, `ca5_total_bn`, `ca5_total_pct_gdp`, `<ISO3>_pct_gdp`, `price_<row>` (gateway shadow prices) |
+
+## 7. Phase 4d outputs (made by `src/download_pinksheet.py` and `src/switching.py`)
+
+### `data/raw/worldbank/CMO-Historical-Data-Monthly.xlsx`
+World Bank Commodity Price Data (the Pink Sheet), monthly prices in nominal USD, "Updated on December 02, 2026". Sheet `Monthly Prices`: row 5 = series names (e.g. "Crude oil, Brent", "Crude oil, Dubai"), row 6 = units ("($/bbl)"), then one row per month (column A = `2024M01`, …).
+
+### `data/processed/crude_spread_2024.csv`
+One row per month of 2024: `month`, `brent_usd_bbl`, `dubai_usd_bbl`, `brent_minus_dubai`, `abs_spread` (USD/bbl), `delta_usd_per_t` (= `abs_spread` × 7.33 bbl/t). The switching premium δ = mean of `abs_spread` × 7.33 = 9.47 USD/t (`config.yaml` → `switching.delta_usd_per_t`).
+
+### `outputs/tables/switching_*.csv`
+Model S = supplier switching for crude oil (SPEC Phase 4d); Model F = fixed bilateral demand (Phases 3–4c). Tonnes are scaled by s; changes are against each model's own baseline. Columns with the prefix `F_` / `S_` belong to Model F / Model S.
+
+| File | Rows | Columns |
+|---|---|---|
+| `switching_baseline_bilateral.csv` | crude exporter × importer region with a route | `exporter`, `importer`, `B_Mt` (BACI baseline tonnes), `b_Mt` (baseline relationship, ≤ `B_Mt`), `e_Mt` (new or expanded, pays δ), `model_s_Mt` (= b + e at the Model S baseline), `deviation_Mt` (= `model_s_Mt` − `B_Mt`) |
+| `switching_baseline_check.csv` | one | `crude_Mt` (all crude), `moved_Mt` (half the sum of \|deviation\| = tonnes that changed supplier), `moved_share`, `e_flow_Mt`, `pairs_changed` (\|deviation\| > 0.01 Mt), `baseline_pairs`, `new_pairs_used`, `crude_unserved_Mt`, `total_cost_F_bn`, `total_cost_S_bn` (LP objectives at baseline) |
+| `switching_baseline_flows.csv` | passage, group, gateway label or capacity row | `model_F_Mt`, `model_S_Mt` (baseline tonnes), `change_pct` |
+| `switching_validation.csv` | validation window × compared passage | `validation` (A: Red Sea 2024; B: Hormuz 2026; B: Hormuz + Bab-el-Mandeb 2026), `passage`, `capped`, `observed_change_vs_pre_crisis_pct`, `observed_change_vs_jan_oct_2023_pct`, then per model `F_` / `S_`: `base_Mt`, `scenario_Mt`, `change_pct`, `energy_change_pct` (relative caps, as in validations A and B) |
+| `switching_validation_fit.csv` | window × model | `validation`, `model`, `cap_method`, `n` (compared, uncapped passages), `mae_vs_<reference>_pp`, `same_sign_vs_<reference>` (as in Phase 4), `crude_unserved_Mt`, `unserved_Mt` |
+| `switching_closures.csv` | closure or combined scenario | per model `F_` / `S_`: `d_total_bn`, `d_social_bn`, `rerouting_bn`, `net_lost_trade_bn`, `substitutability_index`, `index_clipped`, `classification`, `borderline`, `unserved_Mt`, `crude_unserved_Mt`; `S_minus_F_d_social_bn`, `class_changed` |
+| `switching_sensitivity_baseline.csv` | Model S run (central; δ × 0; δ × 2; supply +5%) | `parameter`, `setting`, `delta_usd_per_t`, `supply_headroom`, then the columns of `switching_baseline_check.csv` |
+| `switching_sensitivity_validation.csv`, `switching_sensitivity_validation_fit.csv`, `switching_sensitivity_closures.csv` | run × … | as the files above (Model S columns only), plus `parameter`, `setting`, `delta_usd_per_t`, `supply_headroom` |
+

@@ -22,7 +22,12 @@ Land cost per tonne (gateways doc §2.4), by class g:
                1 / 0.775 instead of 1 (ships load only 75-80%):  extra = rate x caspian km x (1/0.775 - 1)
     km = the official TITR (or CPC) distance where there is one, otherwise
          great-circle distance x circuity 1.25 (great circle = shortest path on the globe).
-Time on land is not counted in the holding cost (the gateways doc's land cost has no holding term).
+Time on land (holding cost, human decision at the Checkpoint 4c review): the cargo's capital is tied up
+on the rail leg too, so model.route_costs counts
+    holding = value per tonne x holding_rate_per_day x (sailing days + land days)
+    land days (rail) = the TITR transit time where the TITR table gives one (config fixed_km `days`),
+                       otherwise km / rail_km_per_day (261.2 km/day, the TITR table average)
+    land days (pipeline) = 0 (as for the bypass pipelines)
 
 Capacity: each gateway capacity group (e.g. gw_titr = Middle Corridor to Poti AND to Turkiye)
 is one LP row, written like a chokepoint: the group's name is added to the route's passages.
@@ -82,17 +87,32 @@ def origin_of(iso3: str, commodity_class: str, config: dict) -> str:
 
 
 def land_km(origin: str, link: str, config: dict, where: dict) -> tuple:
-    """Land distance (km) from an origin to a link's gateway port, and where the number comes from."""
+    """
+    Land distance (km) from an origin to a link's gateway port, where the number comes from,
+    and the rail transit days (None when the TITR table gives no time for this leg).
+    """
     ca = config["central_asia"]
     port = ca["links"][link]["port"]
+    speed = ca["rail_km_per_day"]
     for fixed in ca["fixed_km"]:
         if fixed["origin"] == origin and fixed["link"] == link:
+            days = fixed.get("days")
             if fixed.get("via"):
                 extra = great_circle_km(where[fixed["via"]], where[port], ca["earth_radius_km"]) * ca["circuity"]
-                return fixed["km"] + extra, f"fixed {fixed['km']} km to {fixed['via']} + great circle x circuity"
-            return float(fixed["km"]), "fixed (TITR or CPC length)"
+                days = days + extra / speed if days is not None else None
+                return fixed["km"] + extra, f"fixed {fixed['km']} km to {fixed['via']} + great circle x circuity", days
+            return float(fixed["km"]), "fixed (TITR or CPC length)", days
     return great_circle_km(where[origin], where[port], ca["earth_radius_km"]) * ca["circuity"], \
-        "great circle x circuity"
+        "great circle x circuity", None
+
+
+def land_days(mode: str, km: float, titr_days, config: dict) -> tuple:
+    """Days the cargo spends on the land leg, and where the number comes from (pipelines: 0)."""
+    if mode == "pipeline":
+        return 0.0, "pipeline (no holding cost, ASSUMPTION)"
+    if titr_days is not None:
+        return float(titr_days), "TITR transit time"
+    return km / config["central_asia"]["rail_km_per_day"], "km / average TITR rail speed (ASSUMPTION)"
 
 
 def caspian_km(config: dict, where: dict) -> float:
@@ -128,7 +148,8 @@ def land_legs(config: dict) -> pd.DataFrame:
                 if spec["mode"] == "pipeline" and commodity_class != "liquid_bulk":
                     continue
                 origin = origin_of(iso3, commodity_class, config)
-                km, km_source = land_km(origin, link, config, where)
+                km, km_source, titr_days = land_km(origin, link, config, where)
+                days, days_source = land_days(spec["mode"], km, titr_days, config)
                 if spec["mode"] == "rail":
                     rate = ca["rail_usd_per_tkm"][commodity_class]
                     handling = ca["handling_usd_per_t"] if handled == "all_rail" or link in handled else 0.0
@@ -138,7 +159,8 @@ def land_legs(config: dict) -> pd.DataFrame:
                 rows.append({"node": node, "iso3": iso3, "link": link, "label": spec["label"],
                              "mode": spec["mode"], "class": commodity_class, "origin": origin,
                              "port": spec["port"], "region": spec["region"], "group": spec["group"] or "",
-                             "km": km, "km_source": km_source, "usd_per_tkm": rate,
+                             "km": km, "km_source": km_source, "days": days, "days_source": days_source,
+                             "usd_per_tkm": rate,
                              "handling_usd_per_t": handling, "caspian_extra_usd_per_t": extra,
                              "land_usd_per_t": rate * km + handling + extra})
     return pd.DataFrame(rows)
@@ -151,9 +173,19 @@ def node_of(paths: pd.DataFrame, nodes: set) -> pd.Series:
 
 def land_cost(paths: pd.DataFrame, config: dict) -> pd.Series:
     """Land cost per tonne of every path (0 for sea and pipeline routes without a gateway)."""
+    return land_value(paths, config, "land_usd_per_t")
+
+
+def land_time(paths: pd.DataFrame, config: dict) -> pd.Series:
+    """Days on land of every path (0 for sea and pipeline routes without a gateway)."""
+    return land_value(paths, config, "days")
+
+
+def land_value(paths: pd.DataFrame, config: dict, column: str) -> pd.Series:
+    """One column of land_legs() for every path (0 for paths without a gateway)."""
     if not config.get("central_asia") or "link" not in paths:
         return pd.Series(0.0, index=paths.index)
-    legs = land_legs(config).set_index(["node", "link", "class"])["land_usd_per_t"]
+    legs = land_legs(config).set_index(["node", "link", "class"])[column]
     nodes = set(config["central_asia"]["inland_nodes"].values())
     keys = pd.MultiIndex.from_arrays([node_of(paths, nodes), paths["link"], paths["class"]])
     cost = pd.Series(legs.reindex(keys).to_numpy(), index=paths.index)
@@ -281,7 +313,7 @@ def main() -> None:
     config = load_yaml("config.yaml")
     processed = PROJECT_ROOT / config["paths"]["processed_dir"]
     legs = land_legs(config)
-    legs.round({"km": 1, "usd_per_tkm": 5, "handling_usd_per_t": 2, "caspian_extra_usd_per_t": 2,
+    legs.round({"km": 1, "days": 1, "usd_per_tkm": 5, "handling_usd_per_t": 2, "caspian_extra_usd_per_t": 2,
                 "land_usd_per_t": 2}).to_csv(processed / "gateway_land_legs.csv", index=False)
     sea = pd.read_csv(processed / "routes.csv", keep_default_na=False).assign(pipeline="")
     routes = gateway_routes(sea, config)
@@ -290,7 +322,7 @@ def main() -> None:
     print("Land legs (USD per tonne; km = TITR/CPC where given, else great circle x circuity "
           f"{config['central_asia']['circuity']}):")
     view = legs.pivot_table(index=["node", "link"], columns="class", values="land_usd_per_t")
-    km = legs.groupby(["node", "link"])["km"].first().rename("km (first class)")
+    km = legs.groupby(["node", "link"])[["km", "days"]].first().rename(columns=lambda c: c + " (first class)")
     print(pd.concat([km, view], axis=1).round(1).to_string())
     print(f"\nCaspian crossing Aktau -> Baku: {caspian_km(config, where):,.0f} km (great circle)")
     print(f"Pipeline tariff: {pipeline_usd_per_tkm(config) * 1000:.3f} USD per tonne per 1,000 km")

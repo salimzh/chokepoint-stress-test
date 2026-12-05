@@ -642,8 +642,8 @@ def main() -> None:
     show("4.4 Value curves - where they leave zero and their slope (shadow price, USD/t):", steep)
     plot_value_curves(curves, config, FIGURES / "value_curves.png")
 
-    # 4.6 Incidence (all closure and combined scenarios). Central Asia and Armenia are marked
-    # provisional = True until Checkpoint 4c (inland nodes with land gateways) is approved.
+    # 4.6 Incidence (all closure and combined scenarios). Column `provisional` = country listed in config
+    # incidence.provisional (empty since the Checkpoint 4c review: Central Asia and Armenia are final).
     countries = model.read_processed(config, "demand_countries.csv", keep_default_na=False)
     table_i = incidence_table(network, base, {**closed, **closed_combined}, countries, config)
     table_i.to_csv(TABLES / "incidence.csv", index=False)

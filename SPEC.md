@@ -167,7 +167,7 @@ Map searoute passage names → PortWatch chokepoint IDs in `config.yaml` (docume
     - **Ukraine is removed** from the continental-Europe list. Its trade with non-neighbouring EU countries is mainly seaborne via the Black Sea and the Bosporus; its trade with neighbours is already dropped by the land-border rule.
     - **Norway was kept at first.** Check asked for by the human: if Norway → Poland is mainly HS 2711 (pipeline gas via Baltic Pipe), keep the rule; otherwise report it. Result (BACI 2024): Norway → Poland is 13.36 Mt, of which HS 2709 crude oil 10.43 Mt (78%), HS 2517 1.57 Mt and HS 2711 only 0.20 Mt (1.5%). So it is not mainly pipeline gas.
   - Changed by human decision before Phase 4c (2026-12-06): **Norway is removed** from the continental-Europe list, by the same logic as Ukraine: 78% of Norway → Poland is crude oil carried by tanker. The list is now **Moldova, Belarus, the Western Balkans, Switzerland and the EU members** (`config.yaml → land_pairs.continental_europe`).
-  - Added in Phase 4c, listed at Checkpoint 4c for approval: **Central Asia with China or Russia** (`land_pairs.central_asia`). Trade of KAZ, UZB, KGZ, TJK or TKM with CHN or RUS is land trade and is dropped. This implements "Trade with China, Russia and neighbours stays excluded" of `docs/central_asia_gateways.md` §2.1.
+  - Added in Phase 4c, **approved at the Checkpoint 4c review (2026-12-06)**: **Central Asia with China or Russia** (`land_pairs.central_asia`). Trade of KAZ, UZB, KGZ, TJK or TKM with CHN or RUS is land trade and is dropped. This implements "Trade with China, Russia and neighbours stays excluded" of `docs/central_asia_gateways.md` §2.1.
     - Before, the border and EAEU rules already dropped KAZ–CHN, KGZ–CHN, TJK–CHN, KAZ–RUS and KGZ–RUS. The new rule adds UZB–CHN, TKM–CHN, UZB–RUS, TJK–RUS and TKM–RUS.
     - Size: 16 country pairs with trade; 0.72% of world tonnes; 0.24% removed by this rule alone. The largest is TKM → CHN, 19.0 Mt, 99% HS 27: pipeline gas through the Central Asia–China pipeline.
 - Missing `q`: impute with median value-per-tonne of the same HS2 chapter; report the share imputed.
@@ -187,6 +187,9 @@ Defaults in `config.yaml` (all flagged `ASSUMPTION` until the human replaces the
 - `holding_rate_per_day: 0.00025` (≈ 9%/year cost of capital on cargo value)
 - `speed_knots: 14`
 - `lost_trade_factor: 0.5` (penalty per unserved tonne = factor × value per tonne)
+  - Changed by human decision at the Checkpoint 4c review (2026-12-06), for **all** pairs: **revealed-preference floor**
+    `P[k] = c_min[k] + lost_trade_factor × value per tonne[k]`,
+    where `c_min[k]` = the cost of the cheapest route of pair k at baseline (all routes open; it is the route cost `c[k,r]` the LP minimises, so canal tolls, Panama friction, pipeline tariffs and land legs are included). Rationale: trade observed at baseline must be worth at least its baseline delivery cost. Report the baseline unserved tonnes (they should be close to 0) and compare Kazakh coal via Russian ports with the observed 11.7 Mt. The sensitivity runs keep `lost_trade_factor` 0.25 / 0.5 / 0.75 / 1.0 (§4.8).
 - Changed by human decision after Checkpoint 3 (2026-12-05): `shipping_cost_per_tonne_nm` is set per commodity class (§3.6) from public freight-rate data; `toll_per_tonne` = official toll revenue / official cargo tonnage of each canal (Suez 6.79, Panama 11.53 USD/t). Every value has its source in `config.yaml`; values without a source stay `ASSUMPTION` and enter the 4.8 sensitivity analysis. Modeled toll revenue is compared with the official Suez and Panama revenue.
   - Corrected in Phase 4: the Checkpoint 3 values (5.67 and 6.45) divided by the canals' ship-size tonnages (Suez net tonnage, Panama PC/UMS) instead of cargo tonnes.
   - Added by human decision after Checkpoint 3: the toll revenue comparison is a **sanity check only**. It is not a calibration target. Report next to it the gap between the canal authorities' cargo tonnage and PortWatch tonnage (the two data sources do not agree).
@@ -307,7 +310,7 @@ For each capacitated chokepoint: capacity = 0 → Δ total cost (USD), unserved 
   - The log rule above is kept only as a robustness note (column `classification_log_rule`).
   - Approved after the Checkpoint 4b follow-ups (2026-12-06): the netting of saved shipping, the clipping of the index to [0, 1] (an error if it is outside [−0.01, 1.01]; empty when Δ social cost < 1 million USD), and reporting the index for validations and value-curve steps. The netting formula is written out in `docs/model.md`.
   - Added by human decision after the Checkpoint 4b follow-ups (2026-12-06): a result is flagged **borderline** in every table (column `borderline`) when its index is within 5 percentage points of the 0.5 threshold (0.45 ≤ index ≤ 0.55; `config.yaml → classification.borderline_band`).
-  - Changed in Phase 4c, listed at Checkpoint 4c for approval: the **clipping rule**.
+  - Changed in Phase 4c, **approved at the Checkpoint 4c review (2026-12-06)**: the **clipping rule**.
     - Now that capacity rows bind at baseline (the gateways; the 49.5-percentile sensitivity run), a closure can free room on such a row. Then trade unserved at baseline is shipped (net lost trade < 0), or trade is shipped more cheaply (rerouting < 0), and the raw index falls outside [−0.01, 1.01] for a real reason.
     - Such results are clipped to [0, 1] and flagged (column `index_clipped`) instead of stopping the program.
     - The index is empty when Δ social cost < 1 million USD, which now also covers scenarios that make the world better off (policy runs).
@@ -326,6 +329,7 @@ Allocate each pair's Δcost to exporter and importer countries in proportion to 
   - **Armenia** is treated like Central Asia in Phase 4c: an inland node INL_ARM with gateways via Georgia's Black Sea ports and via Iran.
   - `incidence.csv` keeps the rows of the Central Asian countries and Armenia, with a column `provisional` = True until Phase 4c is done (`config.yaml → incidence.provisional`).
 - Added by human decision after the Checkpoint 4b follow-ups (2026-12-06): after Phase 4c is approved, `provisional` is set to False and the column is kept.
+  - Done after the Checkpoint 4c review (2026-12-06): `incidence.provisional` is empty, so the column is False for every country.
 - Phase 4c reports Central Asia and Armenia separately (`outputs/tables/ca_incidence.csv`, Phase 4c below). Their rows in `incidence.csv` are the same numbers.
 
 ### 4.7 Extension (ask the human first) — Middle Corridor
@@ -392,9 +396,19 @@ The gateway rows stay in place while the scale factor s is fitted (§3.4), as th
 - **Pipeline:** KazTransOil tariff, 4,963.25 KZT per tonne per 1,000 km, at 521.59 KZT/USD.
 - **Distance:** TITR or CPC distances where they exist, otherwise great circle × 1.25.
 - **Caspian:** the Caspian crossing is charged at 1 / 0.775.
+- Added by human decision at the Checkpoint 4c review (2026-12-06): **holding cost on land legs.** The cargo's capital is tied up on the rail leg too: holding = value per tonne × `holding_rate_per_day` × (sailing days + land days).
+  - Land days = the TITR transit time where the TITR tariff table gives one (Zhana-Karagandy → Batumi/Poti 17 days; Kulsary → Batumi/Poti 9 days; Zhana-Karagandy → Erzurum 9 days, plus Erzurum → Mersin at the average speed).
+  - Otherwise km / average rail speed: 261.2 km/day = total km / total days of the TITR table (`ASSUMPTION`, `central_asia.rail_km_per_day`).
+  - Pipelines (CPC, Atyrau–Samara, BTC): no holding cost (`ASSUMPTION`, as for the bypass pipelines of §3.8).
 
 ### 4c.5 Scenarios, validation, sensitivity (gateways doc §2.5, §2.6, §4)
 Scenarios S1–S5, then S6.1–S6.5 (the same five with the policy capacities). All changes are measured against S1.
+- Changed by human decision at the Checkpoint 4c review (2026-12-06):
+  - **S5** = the observed 2026 caps, exactly as in validation B, stage 2 (Hormuz + Bab-el-Mandeb, 2026-07-20 to 2026-11-29): relative method and the ±20% rule, so the Bosporus is capped too. Plus the Russian rail restriction. The caps are computed from the S1 flows, also in the policy run.
+  - **S5-worst** = the full closure of Hormuz and Bab-el-Mandeb (capacity 0) plus the Russian rail restriction (the former S5).
+  - The policy runs are S6.1–S6.5 and S6.5-worst.
+  - **BTC as insurance:** Kazakhstan ships oil through BTC although it costs more than CPC, to diversify its export routes. The BTC shadow price under the Bosporus closure (S2) is reported as the value of that insurance.
+  - **Scale factor:** acceptable; recorded as a limitation (§8). One more sensitivity run: s = 1 for every pair with an INL_ node (the other pairs keep s).
 
 For each scenario, `src/central_asia.py` reports Central Asia's cost per country (USD and % of GDP) in four parts: rerouting, lost trade, saved shipping and net lost trade. It also reports flows per gateway, gateway shadow prices and the binding gateway of each country.
 
@@ -410,20 +424,74 @@ The gateways are part of the main model (`model.baseline`), so all Phase 3–4 r
 ### 4c.7 Implementation choices not written in the gateways doc (listed at Checkpoint 4c for approval)
 1. **Port handling:** 19.80 USD/t (Ust-Luga, the only sourced figure) at every rail gateway port, so that no gateway is favoured by a missing number. Sensitivity: Ust-Luga only.
 2. **Sea leg:** starts at the region's representative port (e.g. Constanța for BLACK), not at the gateway port (e.g. Poti).
-3. **No holding cost on land legs:** the doc's land-cost formula has none.
+3. ~~No holding cost on land legs~~: changed at the Checkpoint 4c review (§4c.4).
 4. **Pipeline links:** crude oil only, exports only.
 5. **Places stood in for:** Kulsary for the West origin (TITR distance); Erzurum → Mersin by great circle × circuity; the PortWatch "Botas" terminal for Ceyhan; Aktau → Baku as the Caspian leg for every origin.
 6. **Iran row:** gw_ir = (3.5 + 1.5) × 1.5, so the Uzbek 1.5 Mt is added before the headroom.
 7. **Headroom sensitivity:** it also sets the Middle Corridor to its observed 4.12 Mt × headroom.
 8. **Restriction (S3):** a dry-bulk-only row on the Russian rail links, with capacity = 3% of gw_ru_rail.
-9. **S5:** closes Hormuz and Bab-el-Mandeb completely (capacity 0).
+9. ~~S5 closes Hormuz and Bab-el-Mandeb completely~~: now S5-worst; S5 uses the observed 2026 caps (§4c.5).
 10. **Inland-to-inland pairs** (e.g. KAZ ↔ UZB) are dropped: they never reach the sea.
 11. **The Central Asia–China/Russia land rule** (§3.1).
 12. **Binding gateway of a country:** the gateway row with the largest (tonnes × shadow price) on its pairs' cheapest routes at shadow prices.
 13. **Container-price rail rate:** mid-price / 19.66 t per FEU / (great circle Xi'an → Baku × circuity).
 
+The other items (and the clipping rule of §4.3, the Central Asia–China/Russia land rule of §3.1) were approved at the Checkpoint 4c review (2026-12-06).
+
 ### ✅ Checkpoint 4c
 Stop and report (gateways doc §2.7): gateway flows (model vs observed), shadow prices per gateway per scenario, Central Asia incidence per scenario, and the binding gateway of each country. Also list everything done that this SPEC does not list, and the open questions.
+
+### ✅ Checkpoint 4c review (human decision, 2026-12-06)
+1. Index clipping with the `index_clipped` flag: approved (§4.3).
+2. Central Asia–China and Central Asia–Russia trade stays land trade: approved (§3.1).
+3. Lost-trade penalty for all pairs: revealed-preference floor (§3.2).
+4. S5 = observed 2026 caps; the full closure is kept as S5-worst (§4c.5).
+5. Scale factor: limitation (§8) + one sensitivity run with s = 1 for the INL_ nodes (§4c.5).
+6. Holding cost on land legs (§4c.4). The other "done but not in SPEC" items of Checkpoint 4c are approved.
+7. BTC: diversification; BTC shadow price under the Bosporus closure = value of the insurance (§4c.5).
+
+Then re-run Phases 3–4c with these changes, set `provisional` = False (§4.6), and do Phase 4d.
+
+---
+
+## 6d. Phase 4d — Supplier switching for crude oil (human decision, 2026-12-06)
+
+Why: with fixed bilateral demand (§8), an importer cannot replace Gulf oil with Atlantic or US oil when Hormuz closes. The human's view is that this is the main reason the model underestimates the rise at the Cape of Good Hope and misses the sign of the Southeast Asian straits in the 2026 validation. Code: `src/switching.py` ("Model S"); the model of Phases 3–4c is "Model F" (fixed demand). Parameters: `config.yaml → switching`.
+
+### 4d.1 Scope
+Crude oil only (HS 2709, demand column `crude`). Every other class keeps Model F.
+
+### 4d.2 Supply, demand and flows
+- Exporter regions i: supply S_i = baseline crude exports. Importer regions j: demand D_j = baseline crude imports. Same scaling (s) as now.
+- Flows are allowed for **any** exporter–importer region pair, on the existing route sets (sea routes, bypass pipelines, Central Asian gateways).
+- Each pair's flow is split into **b_ij ≤ B_ij** (the baseline bilateral volume, no premium) and **e_ij ≥ 0** (new or expanded relationships), which pays a **switching premium δ** per tonne.
+
+### 4d.3 Switching premium δ
+- δ = the 2024 average |Brent − Dubai| price spread, converted to USD per tonne. Source: World Bank Commodity Price Data (the Pink Sheet), monthly prices (`src/download_pinksheet.py`; cached in `data/raw/worldbank/`).
+- Sensitivity: δ × 0 and δ × 2.
+- **δ is set from the source, not tuned to the 2026 observations, so validation B stays out-of-sample.**
+
+### 4d.4 Constraints
+- Σ_j x_ij ≤ S_i: no spare capacity in the base case. Sensitivity: S_i × 1.05 (+5%, `ASSUMPTION`).
+- Σ_i x_ij + u_j = D_j.
+- All existing chokepoint, pipeline and gateway capacities.
+
+### 4d.5 Checks and results
+- **Check:** the baseline must reproduce the BACI bilateral crude pattern. Report the deviation.
+- Re-run validations A and B with switching ("Model S") and compare with fixed demand ("Model F"). Do the Cape magnitude and the sign of the Southeast Asian straits improve?
+- Re-run the closures (§4.3, §4.5) and report Model S vs Model F.
+
+### 4d.6 Implementation choices not written above (listed at Checkpoint 4d for approval)
+1. **Importer units:** in Model S the demand row of crude is one per importer region j (not per pair). Its lost-trade penalty is the tonne-weighted mean of the Model F penalties P[k] of j's baseline crude pairs.
+2. **New pairs:** value per tonne (for the holding cost) = the exporter's tonne-weighted average crude value per tonne.
+3. **Ship size at Panama:** per pair and proportional to the pair's flow: Panama routes of (i, j) ≤ panama share × all routes of (i, j). Model F's rule (≤ share × d_k) assumes fixed tonnes.
+4. **s and Panama friction f:** Model S uses Model F's values (not re-fitted).
+5. **δ counts as a real resource cost** (refinery adjustment), so it is part of the rerouting cost in the decomposition of §4.3.
+6. **The Pink Sheet** is read with Python's standard library (an .xlsx file is a zip of XML files); no new package.
+7. **δ** = mean over the 12 months of |Brent − Dubai|, not |annual mean Brent − annual mean Dubai| (the latter is reported for comparison).
+
+### ✅ Checkpoint 4d
+Stop and report: the baseline deviation from the BACI crude pattern; validations A and B, Model S vs Model F (Cape magnitude, sign of the Southeast Asian straits); closures, Model S vs Model F; the sensitivity runs. Begin with a short summary of what changed from the Checkpoint 4c review (items 1–7). Also list everything done that this SPEC does not list, and the open questions.
 
 ---
 
@@ -460,12 +528,13 @@ App runs locally; screenshot saved to `outputs/figures/app.png`.
     - **Southeast Asia routing:** when traffic avoids Suez and goes around the Cape, searoute sends Asia–Europe ships through Sunda (or Lombok) instead of Malacca. The model therefore moves tonnes between the individual straits that in reality mostly stay in Malacca. This is why the Southeast Asian straits are compared combined (§4.1).
     - **Bypass pipelines** (§3.8): (i) EIA capacities are total, not spare; part is already used by exports that the baseline ships from REDSEA and OMAN; (ii) pipelines link regions, so any liquid bulk of region GULF can use them (in reality only some exporters' crude oil reaches them; the class `liquid_bulk` also includes LNG and LPG); (iii) the tariff is an `ASSUMPTION`. After Checkpoint 4b, only crude oil (HS 2709) may use them, but still the crude of any GULF exporter.
   - Added by human decision after Checkpoint 4b (2026-12-05):
-    - **Fixed bilateral demand (no supplier switching):** each exporter–importer pair keeps its tonnes, so an importer cannot replace Gulf oil with Atlantic or US oil when Hormuz is closed. The human's view is that this is the main reason the model underestimates the rise at the Cape of Good Hope and misses the Southeast Asian straits in the 2026 validation. A later phase will address it.
+    - **Fixed bilateral demand (no supplier switching):** each exporter–importer pair keeps its tonnes, so an importer cannot replace Gulf oil with Atlantic or US oil when Hormuz is closed. The human's view is that this is the main reason the model underestimates the rise at the Cape of Good Hope and misses the Southeast Asian straits in the 2026 validation. Phase 4d (Model S) addresses it for crude oil only; every other class keeps fixed bilateral demand.
     - **Continental Europe as land trade** (§3.1): part of this trade is seaborne in reality, e.g. Norwegian exports to Poland across the Baltic. After the Checkpoint 4b follow-ups (2026-12-06), Ukraine is no longer in the list; Norway → Poland turned out to be mostly crude oil (78% of tonnes, BACI 2024), which goes by tanker.
   - Added by human decision before Phase 4c (2026-12-06):
     - **Bosporus fit:** demand is BACI 2024, but the observed reference is the 2019–23 mean, which includes years when Ukraine's sea exports were disrupted. The baseline fit table therefore also compares the Bosporus with its observed 2024 tonnes (§Checkpoint 3).
       - Before Phase 4c the model sent 529.7 Mt through the Bosporus: 1.21 × the 2019–23 mean of 436.5 Mt.
       - With the Central Asian gateways and the Central Asia–China/Russia land rule it sends 459.2 Mt: 1.05 × the 2019–23 mean and 1.06 × the 2024 level (433.4 Mt).
+      - After the Checkpoint 4c review (penalty floor, holding cost on land legs) it sends 456.8 Mt: 1.05 × both.
   - Phase 4c (gateways doc §4, to record):
     - Gateway capacities other than CPC and BTC are **observed flows plus headroom**, not engineering capacities (sensitivity: headroom ×1.0, ×1.5, ×2.0).
     - TITR tariffs exclude rolling stock and port charges. Russian, Chinese and Iranian rail tariffs are approximated with the TITR per-t-km rates.
@@ -474,6 +543,6 @@ App runs locally; screenshot saved to `outputs/figures/app.png`.
     - The 2026 gateway restrictions come from **news reports**, not official statistics.
   - Phase 4c, added by the coding agent (listed at Checkpoint 4c):
     - **Sea leg:** starts at the port region's representative port, not at the gateway port (e.g. Constanța, not Poti).
-    - **Scale factor:** s scales Central Asian demand too. Kazakh crude in the model is 82.1 Mt, against 75.3 Mt observed through the three pipelines in 2025 (65.1 Mt before scaling).
+    - **Scale factor:** s scales Central Asian demand too. Kazakh crude in the model is 82.1 Mt, against 75.3 Mt observed through the three pipelines in 2025 (65.1 Mt before scaling). Accepted as a limitation at the Checkpoint 4c review (2026-12-06); sensitivity run with s = 1 for the INL_ nodes (§4c.5).
     - **Transit cargo:** the observed Middle Corridor and Lianyungang volumes include transit cargo of other countries (e.g. China), which the model does not carry.
     - **Russian rail:** the model's Russian rail gateways reach only Russian seaports (Black Sea, Baltic). Observed Kazakh rail exports through Russia also go to third countries over land.

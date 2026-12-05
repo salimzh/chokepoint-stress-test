@@ -485,9 +485,10 @@ incidence:                       # SPEC §4.6
   # source: SPEC §4.6 ("show Central Asia separately"). Not reported after Checkpoint 4 (human decision, 2026-12-05,
   # single Black Sea gateway); reported again in Phase 4c with the land gateways (CA5 rows of ca_incidence.csv).
   central_asia: [KAZ, KGZ, TJK, TKM, UZB]
-  # Rows of these countries in incidence.csv get provisional = True until Phase 4c (inland nodes with land
-  # gateways) is done and approved. source: human decision after Checkpoint 4b (Central Asia + Armenia).
-  provisional: [KAZ, KGZ, TJK, TKM, UZB, ARM]
+  # Rows of these countries in incidence.csv get provisional = True. Central Asia + Armenia were provisional until
+  # Phase 4c (inland nodes with land gateways) was approved (human decision after Checkpoint 4b). Approved at the
+  # Checkpoint 4c review ("Set provisional = False"): the list is empty, the column stays (always False).
+  provisional: []
   # Toll revenue is a transfer: when a closure changes Suez or Panama toll revenue, that change is a gain or loss
   # of the canal's country (costs.toll_recipient). source: human decision at Checkpoint 2 (tolls are transfers).
   toll_country: {suez: EGY, panama: PAN}  # source: costs.toll_recipient (Egypt, Panama) as ISO3 codes
@@ -550,11 +551,19 @@ central_asia:
   # (page): Zhana-Karagandy -> Batumi/Poti 3,550 km; Kulsary -> Batumi/Poti 2,025 km (Kulsary stands for the
   # West origin, ASSUMPTION); Zhana-Karagandy -> Kars -> Erzurum 3,742 km (then great-circle x circuity from
   # Erzurum to Mersin, ASSUMPTION). CPC length 1,511 km: Interfax, 1 Oct 2025 (excerpt).
+  # Transit days on land (holding cost, human decision at Checkpoint 4c review): `days` = TITR transit time of
+  # the same tariff table (page): Zhana-Karagandy -> Batumi/Poti 17 days; Kulsary -> Batumi/Poti 9 days;
+  # Zhana-Karagandy -> Kars -> Erzurum 9 days (the Erzurum -> Mersin extension at rail_km_per_day below).
   fixed_km:
-    - {origin: KAZ_centre, link: mc_poti,   km: 3550}
-    - {origin: KAZ_west,   link: mc_poti,   km: 2025}
-    - {origin: KAZ_centre, link: mc_turkey, km: 3742, via: Erzurum}
+    - {origin: KAZ_centre, link: mc_poti,   km: 3550, days: 17}
+    - {origin: KAZ_west,   link: mc_poti,   km: 2025, days: 9}
+    - {origin: KAZ_centre, link: mc_turkey, km: 3742, days: 9, via: Erzurum}
     - {origin: KAZ_west,   link: cpc,       km: 1511}
+  # Rail legs without a TITR time: days = km / rail_km_per_day. ASSUMPTION (human decision at Checkpoint 4c
+  # review: "distance / an average rail speed"): 261.2 km/day = total km / total days of the 7 rows of the TITR
+  # table (21,937 km / 84 days; gateways doc §3.2). Pipelines: no holding cost (ASSUMPTION: as for the bypass
+  # pipelines of §3.8, whose routes count sailing days only).
+  rail_km_per_day: 261.2
   circuity: 1.25                   # ASSUMPTION (gateways doc §2.4; sensitivity 1.1 and 1.4)
   earth_radius_km: 6371.0088       # standard constant: IUGG mean Earth radius (great-circle distances)
   # Rail cost by class, USD per tonne-km (gateways doc §3.2, derived from the TITR 2026 tariffs, page):
@@ -592,15 +601,18 @@ central_asia:
     gw_cn_lyg:  {observed_mt: 5.16, headroom: 1.5}        # China-Kazakhstan Lianyungang base (DKNews, excerpt)
     gw_ir:      {observed_mt: 5.0,  headroom: 1.5}        # Kazakhstan-Iran 3.5 Mt (Qazinform) + Uzbek cargo via Turkmenistan 1.5 Mt (Eurasianet), both excerpt; ASSUMPTION: the 1.5 Mt is added before the headroom
   # Scenarios (gateways doc §2.5). closed = chokepoints set to capacity 0 (as the closures of SPEC §4.3);
-  # restricted = the Russian rail restriction below. S5 closes Hormuz and Bab-el-Mandeb completely (ASSUMPTION:
-  # the doc says "Hormuz + Bab-el-Mandeb"; validation B of Phase 4 capped them at observed 2026 levels instead).
-  # S6 = every scenario again with the policy capacities (policy_mt); all changes are measured against S1.
+  # restricted = the Russian rail restriction below. observed_2026 = the name of a validation_2026 stage: its caps
+  # are used exactly as in validation B (relative method, +-20% rule, so the Bosporus is capped too in stage 2).
+  # source: human decision at the Checkpoint 4c review ("make the observed 2026 caps the main S5 and keep the
+  # full closure as S5-worst"). S6 = every scenario again with the policy capacities (policy_mt); all changes
+  # are measured against S1. The caps of S5 are computed from the S1 flows also in the policy run S6.5.
   scenarios:
     - {id: S1, name: baseline,                                    closed: [],                   restricted: false}
     - {id: S2, name: Bosporus closed,                             closed: [bosporus],           restricted: false}
     - {id: S3, name: Russian rail restricted (dry bulk -97%),     closed: [],                   restricted: true}
     - {id: S4, name: Hormuz closed,                               closed: [ormuz],              restricted: false}
-    - {id: S5, name: Hormuz + Bab-el-Mandeb + Russian rail restricted, closed: [ormuz, babalmandab], restricted: true}
+    - {id: S5, name: Hormuz + Bab-el-Mandeb at observed 2026 levels + Russian rail restricted, closed: [], observed_2026: Hormuz + Bab-el-Mandeb, restricted: true}
+    - {id: S5-worst, name: Hormuz + Bab-el-Mandeb closed + Russian rail restricted, closed: [ormuz, babalmandab], restricted: true}
   policy_mt: {gw_titr: 10, gw_btc: 7}   # source: Caliber (2027 Middle Corridor target), S&P Global (Kazakh BTC target), excerpt
   restriction:                     # scenario 3: Russian rail capacity -97% for dry bulk
     group: gw_ru_rail
@@ -669,3 +681,26 @@ sensitivity:                     # SPEC §4.8
   # source: SPEC §4.8 (human decision after Checkpoint 3: refinement list with / without)
   dry_bulk_refinements: ["271311", "271312", "1701", "2302", "2303", "2304", "2305", "2306", "4401", "7201",
                          "7203", "7204", "281820"]
+
+# -----------------------------------------------------------------------------
+# Phase 4d — supplier switching for crude oil, HS 2709 only (SPEC §6d; human decision at Checkpoint 4c review)
+# -----------------------------------------------------------------------------
+switching:
+  # World Bank Commodity Price Data ("Pink Sheet"), monthly prices, nominal USD. Linked from
+  # https://www.worldbank.org/en/research/commodity-markets ("Monthly prices", file CMO-Historical-Data-Monthly.xlsx).
+  pink_sheet_url: https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx
+  pink_sheet_file: CMO-Historical-Data-Monthly.xlsx   # cached in data/raw/worldbank/
+  pink_sheet_sheet: Monthly Prices                    # source: sheet name in the file
+  brent_series: "Crude oil, Brent"                    # source: header row of the sheet (unit row: "($/bbl)")
+  dubai_series: "Crude oil, Dubai"                    # source: header row of the sheet (unit row: "($/bbl)")
+  spread_year: 2024                                   # source: human decision at Checkpoint 4c review ("2024 average")
+  # Switching premium delta per tonne on new or expanded supplier relationships (e_ij): average over the 12
+  # months of 2024 of |Brent - Dubai| = 1.292 USD/bbl x pipelines.barrels_per_tonne (7.33) = 9.47 USD/t.
+  # source: computed by src/download_pinksheet.py from the Pink Sheet above (Updated on December 02, 2026);
+  # month by month in data/processed/crude_spread_2024.csv. For comparison |average Brent - average Dubai| =
+  # 1.042 USD/bbl = 7.64 USD/t. delta is set from the source, NOT tuned to the 2026 observations, so
+  # validation B stays out-of-sample (SPEC §6d).
+  delta_usd_per_t: 9.47
+  delta_multipliers: [0, 2]         # source: human decision at Checkpoint 4c review (sensitivity delta x 0, x 2)
+  # Supply S_i = baseline crude exports of region i (no spare capacity: human decision). Sensitivity: S_i x 1.05.
+  supply_headroom: 0.05             # ASSUMPTION: human decision at Checkpoint 4c review ("+5% as an ASSUMPTION")

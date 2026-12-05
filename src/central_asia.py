@@ -12,11 +12,20 @@ baseline (model.baseline) and runs the scenarios of the gateways doc §2.5
     S3 Russian rail       dry bulk on the Russian rail gateways limited to 3% of their capacity (-97%)
     S4 Hormuz closed      the Iranian gateway (Bandar Abbas) should then be cut for every
                           destination outside the Gulf, because its sea legs cross Hormuz: checked
-    S5 combined 2026      Hormuz + Bab-el-Mandeb closed + the Russian rail restriction
-    S6 policy             Middle Corridor 10 Mt and Kazakh BTC oil 7 Mt; S1 - S5 again (S6.1 - S6.5)
+    S5 combined 2026      Hormuz, Bab-el-Mandeb (and the Bosporus) capped at their observed 2026 levels,
+                          exactly as in validation B, stage 2 (relative caps, +-20% rule)
+                          + the Russian rail restriction
+    S5-worst              Hormuz + Bab-el-Mandeb closed + the Russian rail restriction
+    S6 policy             Middle Corridor 10 Mt and Kazakh BTC oil 7 Mt; S1 - S5-worst again
+                          (S6.1 - S6.5-worst)
 
 Every change is measured against S1 (current capacities). What the policy saves in a
-scenario = cost of S2..S5 - cost of S6.2..S6.5.
+scenario = cost of S2..S5-worst - cost of S6.2..S6.5-worst.
+
+BTC as insurance: Kazakhstan ships some oil through BTC (Baku-Tbilisi-Ceyhan) although it
+costs more than CPC, to diversify its routes. The shadow price of the BTC row when the
+Bosporus is closed (S2) is what one more tonne of BTC capacity would save then: the value
+of that insurance (human decision at the Checkpoint 4c review).
 
 For each scenario we report:
   - the cost of every Central Asian country (USD/yr and % of GDP), split as in SPEC §4.3
@@ -39,6 +48,7 @@ Run from the project folder:   python src/central_asia.py            (everything
 """
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -57,9 +67,29 @@ TINY = 1e-9
 # ---------------------------------------------------------------------------
 # Scenarios
 # ---------------------------------------------------------------------------
-def scenario_capacity(capacity: pd.Series, spec: dict, config: dict) -> pd.Series:
-    """The capacities of one scenario: closed chokepoints at 0, plus the Russian rail row if restricted."""
-    changed = scenarios.with_capacities(capacity, {c: 0.0 for c in spec["closed"]})
+def observed_caps(config: dict, base: model.Solution, stage_name: str) -> dict:
+    """
+    The caps of one validation-B stage (scenarios.validation_2026), computed exactly as there:
+    relative method (baseline flow x observed 2026 level / pre-crisis level) and the +-20% rule.
+    Returns {chokepoint: capacity in t/yr}.
+    """
+    spec = config["scenarios"]
+    stage = next(s for s in spec["validation_2026"]["stages"] if s["name"] == stage_name)
+    now = scenarios.observed_level(config, *stage["window"])
+    reference = scenarios.reference_levels(config)[spec["cap_reference"]]
+    capped, _ = scenarios.caps_for_window(config, now, reference, stage["capped_at_observed"])
+    return {c: scenarios.capped_capacity("relative", c, base, now, reference) for c in capped}
+
+
+def scenario_capacity(capacity: pd.Series, spec: dict, config: dict, base: model.Solution) -> pd.Series:
+    """
+    The capacities of one scenario: closed chokepoints at 0, chokepoints capped at their observed
+    2026 levels (S5, caps from the S1 flows `base`), plus the Russian rail row if restricted.
+    """
+    changes = {c: 0.0 for c in spec["closed"]}
+    if spec.get("observed_2026"):
+        changes.update(observed_caps(config, base, spec["observed_2026"]))
+    changed = scenarios.with_capacities(capacity, changes)
     return gateways.restricted(changed, config) if spec["restricted"] else changed
 
 
@@ -70,14 +100,30 @@ def policy_capacity(capacity: pd.Series, config: dict) -> pd.Series:
 
 
 def run_scenarios(network: model.Network, capacity: pd.Series, config: dict) -> dict:
-    """Solve S1 - S5 and the policy runs S6.1 - S6.5. Returns {label: solution}, in order."""
+    """Solve S1 - S5-worst and the policy runs S6.1 - S6.5-worst. Returns {label: solution}, in order."""
+    base = model.solve(network, capacity)      # S1: the flows the S5 caps are computed from
     solutions = {}
     for policy in (False, True):
         start = policy_capacity(capacity, config) if policy else capacity
-        for number, spec in enumerate(config["central_asia"]["scenarios"], start=1):
+        for spec in config["central_asia"]["scenarios"]:
+            number = spec["id"][1:]            # "S5-worst" -> "5-worst"
             label = f"S6.{number} policy + {spec['name']}" if policy else f"{spec['id']} {spec['name']}"
-            solutions[label] = model.solve(network, scenario_capacity(start, spec, config))
+            solutions[label] = model.solve(network, scenario_capacity(start, spec, config, base))
     return solutions
+
+
+def s5_caps(network: model.Network, capacity: pd.Series, config: dict) -> pd.DataFrame:
+    """The capacities used in S5 (observed 2026 caps) next to the uncapped ones, Mt/yr."""
+    base = model.solve(network, capacity)
+    rows = []
+    for spec in config["central_asia"]["scenarios"]:
+        if spec.get("observed_2026"):
+            for chokepoint, cap in observed_caps(config, base, spec["observed_2026"]).items():
+                rows.append({"scenario": spec["id"], "chokepoint": chokepoint,
+                             "baseline_flow_Mt": base.flows.get(chokepoint, 0.0) / 1e6,
+                             "capacity_Mt": capacity[chokepoint] / 1e6, "cap_Mt": cap / 1e6,
+                             "cap_vs_baseline_flow_pct": 100 * (cap / base.flows.get(chokepoint, np.nan) - 1)})
+    return pd.DataFrame(rows)
 
 
 # ---------------------------------------------------------------------------
@@ -326,6 +372,7 @@ def results(network, capacity, countries, config) -> dict:
     world["ca5_total_bn"] = world["scenario"].map(ca5["total_usd"]) / 1e9
     world["ca5_total_pct_gdp"] = world["scenario"].map(ca5["total_pct_gdp"])
     return {"solutions": solutions, "base": base, "world": world, "incidence": incidence,
+            "s5_caps": s5_caps(network, capacity, config),
             "rows": pd.concat(rows, ignore_index=True), "flows": pd.concat(flows, ignore_index=True),
             "labels": pd.DataFrame(labels), "binding": pd.concat(binding, ignore_index=True)}
 
@@ -376,7 +423,8 @@ def summary_rows(parameter: str, setting: str, s: float, found: dict, config: di
     for row in found["world"].itertuples():
         part = incidence[incidence["scenario"] == row.scenario].set_index("iso3")
         entry = {"parameter": parameter, "setting": setting, "s": s, "scenario": row.scenario,
-                 "d_social_world_bn": row.d_social_bn, "ca5_total_bn": row.ca5_total_bn,
+                 "d_social_world_bn": row.d_social_bn, "unserved_world_Mt": row.unserved_Mt,
+                 "ca5_total_bn": row.ca5_total_bn,
                  "ca5_total_pct_gdp": row.ca5_total_pct_gdp}
         entry.update({f"{iso3}_pct_gdp": part.loc[iso3, "total_pct_gdp"] for iso3 in config["central_asia"]["inland_nodes"]})
         entry.update({f"price_{g}": prices.loc[row.scenario, g] for g in prices.columns})
@@ -384,14 +432,43 @@ def summary_rows(parameter: str, setting: str, s: float, found: dict, config: di
     return out
 
 
-def run_sensitivity(config: dict, friction: float, countries: pd.DataFrame, central: dict, s: float) -> pd.DataFrame:
-    """Every variant: s re-fitted (Panama friction kept at the central value), then all scenarios."""
+def inland_unscaled(network: model.Network, s: float, config: dict) -> model.Network:
+    """
+    The same network, but the trade of the inland nodes (INL_KAZ, ...) is NOT multiplied by the
+    scale factor (s = 1 for every pair with an inland end; all other pairs keep s).
+    Why: s is fitted on Malacca + Suez + Panama, which Central Asian trade hardly uses
+    (limitation; human decision at the Checkpoint 4c review: one sensitivity run with s = 1).
+    """
+    nodes = set(config["central_asia"]["inland_nodes"].values())
+    pairs = network.pairs
+    inland = pairs["o"].isin(nodes) | pairs["d"].isin(nodes)
+    factor = np.where(inland, 1 / s, 1.0)
+    pairs = pairs.assign(tonnes=pairs["tonnes"] * factor, value_usd=pairs["value_usd"] * factor)
+    return replace(network, pairs=pairs)
+
+
+def inland_validation(network: model.Network, capacity: pd.Series, calibration: dict, config: dict) -> pd.DataFrame:
+    """The gateway validation table of the run with s = 1 for the inland nodes' trade (modeled = BACI tonnes)."""
+    unscaled = inland_unscaled(network, calibration["s"], config)
+    table = validation_table(unscaled, model.solve(unscaled, capacity), {**calibration, "s": 1.0}, config)
+    return table.drop(columns="modeled_unscaled_Mt")
+
+
+def run_sensitivity(config: dict, friction: float, countries: pd.DataFrame, central: dict, s: float,
+                    network: model.Network, capacity: pd.Series) -> pd.DataFrame:
+    """
+    Every variant: s re-fitted (Panama friction kept at the central value), then all scenarios.
+    Last: the central network with s = 1 for the inland nodes' trade.
+    """
     rows = summary_rows("central", "", s, central, config)
     for parameter, setting, changed_config in sensitivity_variants(config):
-        network, capacity, _, calibration = model.baseline(changed_config, friction=friction)
+        changed_network, changed_capacity, _, calibration = model.baseline(changed_config, friction=friction)
         print(f"  {parameter}: {setting} (s = {calibration['s']:.4f})", flush=True)
-        found = results(network, capacity, countries, changed_config)
+        found = results(changed_network, changed_capacity, countries, changed_config)
         rows += summary_rows(parameter, setting, calibration["s"], found, changed_config)
+    print("  scale factor: s = 1 for the INL_ pairs", flush=True)
+    found = results(inland_unscaled(network, s, config), capacity, countries, config)
+    rows += summary_rows("scale factor for INL_ pairs", "s = 1 (other pairs keep s)", s, found, config)
     return pd.DataFrame(rows)
 
 
@@ -399,7 +476,7 @@ def run_sensitivity(config: dict, friction: float, countries: pd.DataFrame, cent
 # Report
 # ---------------------------------------------------------------------------
 def short(label: str) -> str:
-    """S1, S2, ..., S6.5: the id at the start of a scenario label."""
+    """S1, S2, ..., S5-worst, S6.5-worst: the id at the start of a scenario label."""
     return label.split(" ")[0]
 
 
@@ -414,7 +491,7 @@ def print_report(found: dict, validation: pd.DataFrame, calibration: dict, confi
                 "ca5_total_bn", "ca5_total_pct_gdp"]], 2)
     check = world[["scenario", "ir_bnd_Mt", "ir_bnd_outside_gulf_Mt", "routes_outside_gulf",
                    "routes_outside_gulf_not_crossing_hormuz"]]
-    show("Check (S4, S5): Iranian gateway with Hormuz closed - tonnes to/from outside the Gulf must be 0:", check, 3)
+    show("Check (S4, S5-worst): Iranian gateway with Hormuz closed - tonnes to/from outside the Gulf must be 0:", check, 3)
     flows = found["labels"].rename(columns=short)
     show("Flows by gateway label (Mt/yr, both directions):", flows.rename_axis("label").reset_index(), 2)
     prices = found["rows"].pivot_table(index="row", columns="scenario", values="shadow_price_usd_per_t", sort=False)
@@ -422,6 +499,14 @@ def print_report(found: dict, validation: pd.DataFrame, calibration: dict, confi
          prices.rename(columns=short).rename_axis("row").reset_index(), 2)
     used = found["rows"].pivot_table(index="row", columns="scenario", values="utilisation", sort=False)
     show("Gateway utilisation (flow / capacity):", used.rename(columns=short).rename_axis("row").reset_index(), 2)
+    btc = found["rows"][found["rows"]["row"] == "gw_btc"].set_index("scenario")
+    s2 = next(label for label in btc.index if short(label) == "S2")
+    s1 = next(label for label in btc.index if short(label) == "S1")
+    print(f"\nBTC as insurance (Kazakhstan uses BTC although it costs more than CPC, to diversify): "
+          f"BTC flow at S1 {btc.loc[s1, 'flow_Mt']:.2f} Mt (capacity {btc.loc[s1, 'capacity_Mt']:.2f}); "
+          f"shadow price with the Bosporus closed (S2) = {btc.loc[s2, 'shadow_price_usd_per_t']:.2f} USD per "
+          f"tonne of yearly capacity = the value of that insurance.")
+    show("S5 caps (validation B, stage 2: relative method, +-20% rule; Mt/yr):", found["s5_caps"], 2)
     incidence = found["incidence"]
     for value, title in (("total_pct_gdp", "total cost, % of GDP"),
                          ("rerouting_pct_gdp", "rerouting cost, % of GDP"),
@@ -459,14 +544,19 @@ def main() -> None:
     found["rows"].to_csv(TABLES / "ca_gateway_shadow_prices.csv", index=False)
     found["flows"].to_csv(TABLES / "ca_gateway_flows.csv", index=False)
     found["binding"].to_csv(TABLES / "ca_binding_gateway.csv", index=False)
+    found["s5_caps"].to_csv(TABLES / "ca_s5_caps.csv", index=False)
+    unscaled = inland_validation(network, capacity, calibration, config)
+    scenarios.show("Validation with s = 1 for the inland nodes' trade (sensitivity run; Mt/yr):",
+                   unscaled.drop(columns=["row", "note"]), 2)
+    unscaled.to_csv(TABLES / "ca_gateway_validation_s1.csv", index=False)
     written = ["ca_gateway_validation.csv", "ca_scenarios.csv", "ca_incidence.csv", "ca_gateway_shadow_prices.csv",
-               "ca_gateway_flows.csv", "ca_binding_gateway.csv"]
+               "ca_gateway_flows.csv", "ca_binding_gateway.csv", "ca_s5_caps.csv", "ca_gateway_validation_s1.csv"]
     if not quick:
         print("\nSensitivity runs (Panama friction kept at the central value, s re-fitted):", flush=True)
-        table = run_sensitivity(config, calibration["friction"], countries, found, calibration["s"])
+        table = run_sensitivity(config, calibration["friction"], countries, found, calibration["s"], network, capacity)
         table.to_csv(TABLES / "ca_sensitivity.csv", index=False)
         written.append("ca_sensitivity.csv")
-        main_rows = table[table["scenario"].map(short).isin(["S1", "S2", "S5", "S6.5"])]
+        main_rows = table[table["scenario"].map(short).isin(["S1", "S2", "S5", "S5-worst", "S6.5"])]
         scenarios.show("Sensitivity - Central Asia cost (% of GDP) and Middle Corridor / BTC shadow prices:",
                        main_rows[["parameter", "setting", "scenario", "ca5_total_pct_gdp", "KAZ_pct_gdp",
                                   "UZB_pct_gdp", "KGZ_pct_gdp", "price_gw_titr", "price_gw_btc"]]

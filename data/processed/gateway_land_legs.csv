@@ -1,100 +1,100 @@
-node,iso3,link,label,mode,class,origin,port,region,group,km,km_source,usd_per_tkm,handling_usd_per_t,caspian_extra_usd_per_t,land_usd_per_t
-INL_KAZ,KAZ,ru_black_rail,G_RU_BLACK,rail,dry_bulk,KAZ_centre,Novorossiysk,BLACK,gw_ru_rail,3370.4,great circle x circuity,0.0165,19.8,0.0,75.41
-INL_KAZ,KAZ,ru_black_rail,G_RU_BLACK,rail,general,KAZ_centre,Novorossiysk,BLACK,gw_ru_rail,3370.4,great circle x circuity,0.028,19.8,0.0,114.17
-INL_KAZ,KAZ,ru_black_rail,G_RU_BLACK,rail,liquid_bulk,KAZ_west,Novorossiysk,BLACK,gw_ru_rail,1398.9,great circle x circuity,0.069,19.8,0.0,116.32
-INL_KAZ,KAZ,ru_baltic_rail,G_RU_BALTIC,rail,dry_bulk,KAZ_centre,Ust-Luga,BALTIC,gw_ru_rail,3753.9,great circle x circuity,0.0165,19.8,0.0,81.74
-INL_KAZ,KAZ,ru_baltic_rail,G_RU_BALTIC,rail,general,KAZ_centre,Ust-Luga,BALTIC,gw_ru_rail,3753.9,great circle x circuity,0.028,19.8,0.0,124.91
-INL_KAZ,KAZ,ru_baltic_rail,G_RU_BALTIC,rail,liquid_bulk,KAZ_west,Ust-Luga,BALTIC,gw_ru_rail,2589.3,great circle x circuity,0.069,19.8,0.0,198.46
-INL_KAZ,KAZ,atyrau_samara,G_RU_BALTIC,pipeline,liquid_bulk,KAZ_west,Ust-Luga,BALTIC,gw_atyrau_samara,2589.3,great circle x circuity,0.00952,0.0,0.0,24.64
-INL_KAZ,KAZ,cpc,G_CPC,pipeline,liquid_bulk,KAZ_west,Novorossiysk,BLACK,gw_cpc,1511.0,fixed (TITR or CPC length),0.00952,0.0,0.0,14.38
-INL_KAZ,KAZ,mc_poti,G_MC_POTI,rail,dry_bulk,KAZ_centre,Poti,BLACK,gw_titr,3550.0,fixed (TITR or CPC length),0.0165,19.8,1.86,80.24
-INL_KAZ,KAZ,mc_poti,G_MC_POTI,rail,general,KAZ_centre,Poti,BLACK,gw_titr,3550.0,fixed (TITR or CPC length),0.028,19.8,3.16,122.36
-INL_KAZ,KAZ,mc_poti,G_MC_POTI,rail,liquid_bulk,KAZ_west,Poti,BLACK,gw_titr,2025.0,fixed (TITR or CPC length),0.069,19.8,7.79,167.32
-INL_KAZ,KAZ,mc_turkey,G_MC_TURKEY,rail,dry_bulk,KAZ_centre,Mersin,MED_E,gw_titr,4582.3,fixed 3742 km to Erzurum + great circle x circuity,0.0165,19.8,1.86,97.27
-INL_KAZ,KAZ,mc_turkey,G_MC_TURKEY,rail,general,KAZ_centre,Mersin,MED_E,gw_titr,4582.3,fixed 3742 km to Erzurum + great circle x circuity,0.028,19.8,3.16,151.27
-INL_KAZ,KAZ,mc_turkey,G_MC_TURKEY,rail,liquid_bulk,KAZ_west,Mersin,MED_E,gw_titr,2276.7,great circle x circuity,0.069,19.8,7.79,184.69
-INL_KAZ,KAZ,btc,G_BTC,pipeline,liquid_bulk,KAZ_west,Ceyhan,MED_E,gw_btc,2170.8,great circle x circuity,0.00952,0.0,1.07,21.73
-INL_KAZ,KAZ,cn_lyg,G_CN_LYG,rail,dry_bulk,KAZ_centre,Lianyungang,CN_N,gw_cn_lyg,5104.8,great circle x circuity,0.0165,19.8,0.0,104.03
-INL_KAZ,KAZ,cn_lyg,G_CN_LYG,rail,general,KAZ_centre,Lianyungang,CN_N,gw_cn_lyg,5104.8,great circle x circuity,0.028,19.8,0.0,162.73
-INL_KAZ,KAZ,cn_lyg,G_CN_LYG,rail,liquid_bulk,KAZ_west,Lianyungang,CN_N,gw_cn_lyg,7070.5,great circle x circuity,0.069,19.8,0.0,507.67
-INL_KAZ,KAZ,ir_bnd,G_IR_BND,rail,dry_bulk,KAZ_centre,Bandar Abbas,GULF,gw_ir,3627.7,great circle x circuity,0.0165,19.8,0.0,79.66
-INL_KAZ,KAZ,ir_bnd,G_IR_BND,rail,general,KAZ_centre,Bandar Abbas,GULF,gw_ir,3627.7,great circle x circuity,0.028,19.8,0.0,121.38
-INL_KAZ,KAZ,ir_bnd,G_IR_BND,rail,liquid_bulk,KAZ_west,Bandar Abbas,GULF,gw_ir,2815.4,great circle x circuity,0.069,19.8,0.0,214.06
-INL_UZB,UZB,ru_black_rail,G_RU_BLACK,rail,dry_bulk,UZB,Novorossiysk,BLACK,gw_ru_rail,3212.0,great circle x circuity,0.0165,19.8,0.0,72.8
-INL_UZB,UZB,ru_black_rail,G_RU_BLACK,rail,general,UZB,Novorossiysk,BLACK,gw_ru_rail,3212.0,great circle x circuity,0.028,19.8,0.0,109.73
-INL_UZB,UZB,ru_black_rail,G_RU_BLACK,rail,liquid_bulk,UZB,Novorossiysk,BLACK,gw_ru_rail,3212.0,great circle x circuity,0.069,19.8,0.0,241.43
-INL_UZB,UZB,ru_baltic_rail,G_RU_BALTIC,rail,dry_bulk,UZB,Ust-Luga,BALTIC,gw_ru_rail,4317.9,great circle x circuity,0.0165,19.8,0.0,91.05
-INL_UZB,UZB,ru_baltic_rail,G_RU_BALTIC,rail,general,UZB,Ust-Luga,BALTIC,gw_ru_rail,4317.9,great circle x circuity,0.028,19.8,0.0,140.7
-INL_UZB,UZB,ru_baltic_rail,G_RU_BALTIC,rail,liquid_bulk,UZB,Ust-Luga,BALTIC,gw_ru_rail,4317.9,great circle x circuity,0.069,19.8,0.0,317.74
-INL_UZB,UZB,mc_poti,G_MC_POTI,rail,dry_bulk,UZB,Poti,BLACK,gw_titr,2854.0,great circle x circuity,0.0165,19.8,1.86,68.76
-INL_UZB,UZB,mc_poti,G_MC_POTI,rail,general,UZB,Poti,BLACK,gw_titr,2854.0,great circle x circuity,0.028,19.8,3.16,102.88
-INL_UZB,UZB,mc_poti,G_MC_POTI,rail,liquid_bulk,UZB,Poti,BLACK,gw_titr,2854.0,great circle x circuity,0.069,19.8,7.79,224.52
-INL_UZB,UZB,mc_turkey,G_MC_TURKEY,rail,dry_bulk,UZB,Mersin,MED_E,gw_titr,3762.5,great circle x circuity,0.0165,19.8,1.86,83.74
-INL_UZB,UZB,mc_turkey,G_MC_TURKEY,rail,general,UZB,Mersin,MED_E,gw_titr,3762.5,great circle x circuity,0.028,19.8,3.16,128.31
-INL_UZB,UZB,mc_turkey,G_MC_TURKEY,rail,liquid_bulk,UZB,Mersin,MED_E,gw_titr,3762.5,great circle x circuity,0.069,19.8,7.79,287.2
-INL_UZB,UZB,cn_lyg,G_CN_LYG,rail,dry_bulk,UZB,Lianyungang,CN_N,gw_cn_lyg,5491.0,great circle x circuity,0.0165,19.8,0.0,110.4
-INL_UZB,UZB,cn_lyg,G_CN_LYG,rail,general,UZB,Lianyungang,CN_N,gw_cn_lyg,5491.0,great circle x circuity,0.028,19.8,0.0,173.55
-INL_UZB,UZB,cn_lyg,G_CN_LYG,rail,liquid_bulk,UZB,Lianyungang,CN_N,gw_cn_lyg,5491.0,great circle x circuity,0.069,19.8,0.0,398.68
-INL_UZB,UZB,ir_bnd,G_IR_BND,rail,dry_bulk,UZB,Bandar Abbas,GULF,gw_ir,2469.1,great circle x circuity,0.0165,19.8,0.0,60.54
-INL_UZB,UZB,ir_bnd,G_IR_BND,rail,general,UZB,Bandar Abbas,GULF,gw_ir,2469.1,great circle x circuity,0.028,19.8,0.0,88.94
-INL_UZB,UZB,ir_bnd,G_IR_BND,rail,liquid_bulk,UZB,Bandar Abbas,GULF,gw_ir,2469.1,great circle x circuity,0.069,19.8,0.0,190.17
-INL_KGZ,KGZ,ru_black_rail,G_RU_BLACK,rail,dry_bulk,KGZ,Novorossiysk,BLACK,gw_ru_rail,3668.5,great circle x circuity,0.0165,19.8,0.0,80.33
-INL_KGZ,KGZ,ru_black_rail,G_RU_BLACK,rail,general,KGZ,Novorossiysk,BLACK,gw_ru_rail,3668.5,great circle x circuity,0.028,19.8,0.0,122.52
-INL_KGZ,KGZ,ru_black_rail,G_RU_BLACK,rail,liquid_bulk,KGZ,Novorossiysk,BLACK,gw_ru_rail,3668.5,great circle x circuity,0.069,19.8,0.0,272.93
-INL_KGZ,KGZ,ru_baltic_rail,G_RU_BALTIC,rail,dry_bulk,KGZ,Ust-Luga,BALTIC,gw_ru_rail,4516.2,great circle x circuity,0.0165,19.8,0.0,94.32
-INL_KGZ,KGZ,ru_baltic_rail,G_RU_BALTIC,rail,general,KGZ,Ust-Luga,BALTIC,gw_ru_rail,4516.2,great circle x circuity,0.028,19.8,0.0,146.25
-INL_KGZ,KGZ,ru_baltic_rail,G_RU_BALTIC,rail,liquid_bulk,KGZ,Ust-Luga,BALTIC,gw_ru_rail,4516.2,great circle x circuity,0.069,19.8,0.0,331.42
-INL_KGZ,KGZ,mc_poti,G_MC_POTI,rail,dry_bulk,KGZ,Poti,BLACK,gw_titr,3355.1,great circle x circuity,0.0165,19.8,1.86,77.02
-INL_KGZ,KGZ,mc_poti,G_MC_POTI,rail,general,KGZ,Poti,BLACK,gw_titr,3355.1,great circle x circuity,0.028,19.8,3.16,116.91
-INL_KGZ,KGZ,mc_poti,G_MC_POTI,rail,liquid_bulk,KGZ,Poti,BLACK,gw_titr,3355.1,great circle x circuity,0.069,19.8,7.79,259.1
-INL_KGZ,KGZ,mc_turkey,G_MC_TURKEY,rail,dry_bulk,KGZ,Mersin,MED_E,gw_titr,4304.5,great circle x circuity,0.0165,19.8,1.86,92.69
-INL_KGZ,KGZ,mc_turkey,G_MC_TURKEY,rail,general,KGZ,Mersin,MED_E,gw_titr,4304.5,great circle x circuity,0.028,19.8,3.16,143.49
-INL_KGZ,KGZ,mc_turkey,G_MC_TURKEY,rail,liquid_bulk,KGZ,Mersin,MED_E,gw_titr,4304.5,great circle x circuity,0.069,19.8,7.79,324.6
-INL_KGZ,KGZ,cn_lyg,G_CN_LYG,rail,dry_bulk,KGZ,Lianyungang,CN_N,gw_cn_lyg,4924.6,great circle x circuity,0.0165,19.8,0.0,101.06
-INL_KGZ,KGZ,cn_lyg,G_CN_LYG,rail,general,KGZ,Lianyungang,CN_N,gw_cn_lyg,4924.6,great circle x circuity,0.028,19.8,0.0,157.69
-INL_KGZ,KGZ,cn_lyg,G_CN_LYG,rail,liquid_bulk,KGZ,Lianyungang,CN_N,gw_cn_lyg,4924.6,great circle x circuity,0.069,19.8,0.0,359.59
-INL_KGZ,KGZ,ir_bnd,G_IR_BND,rail,dry_bulk,KGZ,Bandar Abbas,GULF,gw_ir,3015.3,great circle x circuity,0.0165,19.8,0.0,69.55
-INL_KGZ,KGZ,ir_bnd,G_IR_BND,rail,general,KGZ,Bandar Abbas,GULF,gw_ir,3015.3,great circle x circuity,0.028,19.8,0.0,104.23
-INL_KGZ,KGZ,ir_bnd,G_IR_BND,rail,liquid_bulk,KGZ,Bandar Abbas,GULF,gw_ir,3015.3,great circle x circuity,0.069,19.8,0.0,227.86
-INL_TJK,TJK,ru_black_rail,G_RU_BLACK,rail,dry_bulk,TJK,Novorossiysk,BLACK,gw_ru_rail,3306.1,great circle x circuity,0.0165,19.8,0.0,74.35
-INL_TJK,TJK,ru_black_rail,G_RU_BLACK,rail,general,TJK,Novorossiysk,BLACK,gw_ru_rail,3306.1,great circle x circuity,0.028,19.8,0.0,112.37
-INL_TJK,TJK,ru_black_rail,G_RU_BLACK,rail,liquid_bulk,TJK,Novorossiysk,BLACK,gw_ru_rail,3306.1,great circle x circuity,0.069,19.8,0.0,247.92
-INL_TJK,TJK,ru_baltic_rail,G_RU_BALTIC,rail,dry_bulk,TJK,Ust-Luga,BALTIC,gw_ru_rail,4582.2,great circle x circuity,0.0165,19.8,0.0,95.41
-INL_TJK,TJK,ru_baltic_rail,G_RU_BALTIC,rail,general,TJK,Ust-Luga,BALTIC,gw_ru_rail,4582.2,great circle x circuity,0.028,19.8,0.0,148.1
-INL_TJK,TJK,ru_baltic_rail,G_RU_BALTIC,rail,liquid_bulk,TJK,Ust-Luga,BALTIC,gw_ru_rail,4582.2,great circle x circuity,0.069,19.8,0.0,335.97
-INL_TJK,TJK,mc_poti,G_MC_POTI,rail,dry_bulk,TJK,Poti,BLACK,gw_titr,2902.6,great circle x circuity,0.0165,19.8,1.86,69.56
-INL_TJK,TJK,mc_poti,G_MC_POTI,rail,general,TJK,Poti,BLACK,gw_titr,2902.6,great circle x circuity,0.028,19.8,3.16,104.24
-INL_TJK,TJK,mc_poti,G_MC_POTI,rail,liquid_bulk,TJK,Poti,BLACK,gw_titr,2902.6,great circle x circuity,0.069,19.8,7.79,227.88
-INL_TJK,TJK,mc_turkey,G_MC_TURKEY,rail,dry_bulk,TJK,Mersin,MED_E,gw_titr,3740.4,great circle x circuity,0.0165,19.8,1.86,83.38
-INL_TJK,TJK,mc_turkey,G_MC_TURKEY,rail,general,TJK,Mersin,MED_E,gw_titr,3740.4,great circle x circuity,0.028,19.8,3.16,127.69
-INL_TJK,TJK,mc_turkey,G_MC_TURKEY,rail,liquid_bulk,TJK,Mersin,MED_E,gw_titr,3740.4,great circle x circuity,0.069,19.8,7.79,285.68
-INL_TJK,TJK,cn_lyg,G_CN_LYG,rail,dry_bulk,TJK,Lianyungang,CN_N,gw_cn_lyg,5601.0,great circle x circuity,0.0165,19.8,0.0,112.22
-INL_TJK,TJK,cn_lyg,G_CN_LYG,rail,general,TJK,Lianyungang,CN_N,gw_cn_lyg,5601.0,great circle x circuity,0.028,19.8,0.0,176.63
-INL_TJK,TJK,cn_lyg,G_CN_LYG,rail,liquid_bulk,TJK,Lianyungang,CN_N,gw_cn_lyg,5601.0,great circle x circuity,0.069,19.8,0.0,406.27
-INL_TJK,TJK,ir_bnd,G_IR_BND,rail,dry_bulk,TJK,Bandar Abbas,GULF,gw_ir,2160.5,great circle x circuity,0.0165,19.8,0.0,55.45
-INL_TJK,TJK,ir_bnd,G_IR_BND,rail,general,TJK,Bandar Abbas,GULF,gw_ir,2160.5,great circle x circuity,0.028,19.8,0.0,80.29
-INL_TJK,TJK,ir_bnd,G_IR_BND,rail,liquid_bulk,TJK,Bandar Abbas,GULF,gw_ir,2160.5,great circle x circuity,0.069,19.8,0.0,168.88
-INL_TKM,TKM,ru_black_rail,G_RU_BLACK,rail,dry_bulk,TKM,Novorossiysk,BLACK,gw_ru_rail,2335.7,great circle x circuity,0.0165,19.8,0.0,58.34
-INL_TKM,TKM,ru_black_rail,G_RU_BLACK,rail,general,TKM,Novorossiysk,BLACK,gw_ru_rail,2335.7,great circle x circuity,0.028,19.8,0.0,85.2
-INL_TKM,TKM,ru_black_rail,G_RU_BLACK,rail,liquid_bulk,TKM,Novorossiysk,BLACK,gw_ru_rail,2335.7,great circle x circuity,0.069,19.8,0.0,180.96
-INL_TKM,TKM,ru_baltic_rail,G_RU_BALTIC,rail,dry_bulk,TKM,Ust-Luga,BALTIC,gw_ru_rail,4013.2,great circle x circuity,0.0165,19.8,0.0,86.02
-INL_TKM,TKM,ru_baltic_rail,G_RU_BALTIC,rail,general,TKM,Ust-Luga,BALTIC,gw_ru_rail,4013.2,great circle x circuity,0.028,19.8,0.0,132.17
-INL_TKM,TKM,ru_baltic_rail,G_RU_BALTIC,rail,liquid_bulk,TKM,Ust-Luga,BALTIC,gw_ru_rail,4013.2,great circle x circuity,0.069,19.8,0.0,296.71
-INL_TKM,TKM,mc_poti,G_MC_POTI,rail,dry_bulk,TKM,Poti,BLACK,gw_titr,1869.1,great circle x circuity,0.0165,19.8,1.86,52.5
-INL_TKM,TKM,mc_poti,G_MC_POTI,rail,general,TKM,Poti,BLACK,gw_titr,1869.1,great circle x circuity,0.028,19.8,3.16,75.3
-INL_TKM,TKM,mc_poti,G_MC_POTI,rail,liquid_bulk,TKM,Poti,BLACK,gw_titr,1869.1,great circle x circuity,0.069,19.8,7.79,156.56
-INL_TKM,TKM,mc_turkey,G_MC_TURKEY,rail,dry_bulk,TKM,Mersin,MED_E,gw_titr,2618.2,great circle x circuity,0.0165,19.8,1.86,64.86
-INL_TKM,TKM,mc_turkey,G_MC_TURKEY,rail,general,TKM,Mersin,MED_E,gw_titr,2618.2,great circle x circuity,0.028,19.8,3.16,96.27
-INL_TKM,TKM,mc_turkey,G_MC_TURKEY,rail,liquid_bulk,TKM,Mersin,MED_E,gw_titr,2618.2,great circle x circuity,0.069,19.8,7.79,208.25
-INL_TKM,TKM,cn_lyg,G_CN_LYG,rail,dry_bulk,TKM,Lianyungang,CN_N,gw_cn_lyg,6726.0,great circle x circuity,0.0165,19.8,0.0,130.78
-INL_TKM,TKM,cn_lyg,G_CN_LYG,rail,general,TKM,Lianyungang,CN_N,gw_cn_lyg,6726.0,great circle x circuity,0.028,19.8,0.0,208.13
-INL_TKM,TKM,cn_lyg,G_CN_LYG,rail,liquid_bulk,TKM,Lianyungang,CN_N,gw_cn_lyg,6726.0,great circle x circuity,0.069,19.8,0.0,483.9
-INL_TKM,TKM,ir_bnd,G_IR_BND,rail,dry_bulk,TKM,Bandar Abbas,GULF,gw_ir,1523.0,great circle x circuity,0.0165,19.8,0.0,44.93
-INL_TKM,TKM,ir_bnd,G_IR_BND,rail,general,TKM,Bandar Abbas,GULF,gw_ir,1523.0,great circle x circuity,0.028,19.8,0.0,62.44
-INL_TKM,TKM,ir_bnd,G_IR_BND,rail,liquid_bulk,TKM,Bandar Abbas,GULF,gw_ir,1523.0,great circle x circuity,0.069,19.8,0.0,124.88
-INL_ARM,ARM,ir_bnd,G_IR_BND,rail,dry_bulk,ARM,Bandar Abbas,GULF,gw_ir,2254.2,great circle x circuity,0.0165,19.8,0.0,56.99
-INL_ARM,ARM,ir_bnd,G_IR_BND,rail,general,ARM,Bandar Abbas,GULF,gw_ir,2254.2,great circle x circuity,0.028,19.8,0.0,82.92
-INL_ARM,ARM,ir_bnd,G_IR_BND,rail,liquid_bulk,ARM,Bandar Abbas,GULF,gw_ir,2254.2,great circle x circuity,0.069,19.8,0.0,175.34
-INL_ARM,ARM,ge_poti,G_GE_POTI,rail,dry_bulk,ARM,Poti,BLACK,,407.8,great circle x circuity,0.0165,19.8,0.0,26.53
-INL_ARM,ARM,ge_poti,G_GE_POTI,rail,general,ARM,Poti,BLACK,,407.8,great circle x circuity,0.028,19.8,0.0,31.22
-INL_ARM,ARM,ge_poti,G_GE_POTI,rail,liquid_bulk,ARM,Poti,BLACK,,407.8,great circle x circuity,0.069,19.8,0.0,47.94
+node,iso3,link,label,mode,class,origin,port,region,group,km,km_source,days,days_source,usd_per_tkm,handling_usd_per_t,caspian_extra_usd_per_t,land_usd_per_t
+INL_KAZ,KAZ,ru_black_rail,G_RU_BLACK,rail,dry_bulk,KAZ_centre,Novorossiysk,BLACK,gw_ru_rail,3370.4,great circle x circuity,12.9,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,75.41
+INL_KAZ,KAZ,ru_black_rail,G_RU_BLACK,rail,general,KAZ_centre,Novorossiysk,BLACK,gw_ru_rail,3370.4,great circle x circuity,12.9,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,114.17
+INL_KAZ,KAZ,ru_black_rail,G_RU_BLACK,rail,liquid_bulk,KAZ_west,Novorossiysk,BLACK,gw_ru_rail,1398.9,great circle x circuity,5.4,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,116.32
+INL_KAZ,KAZ,ru_baltic_rail,G_RU_BALTIC,rail,dry_bulk,KAZ_centre,Ust-Luga,BALTIC,gw_ru_rail,3753.9,great circle x circuity,14.4,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,81.74
+INL_KAZ,KAZ,ru_baltic_rail,G_RU_BALTIC,rail,general,KAZ_centre,Ust-Luga,BALTIC,gw_ru_rail,3753.9,great circle x circuity,14.4,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,124.91
+INL_KAZ,KAZ,ru_baltic_rail,G_RU_BALTIC,rail,liquid_bulk,KAZ_west,Ust-Luga,BALTIC,gw_ru_rail,2589.3,great circle x circuity,9.9,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,198.46
+INL_KAZ,KAZ,atyrau_samara,G_RU_BALTIC,pipeline,liquid_bulk,KAZ_west,Ust-Luga,BALTIC,gw_atyrau_samara,2589.3,great circle x circuity,0.0,"pipeline (no holding cost, ASSUMPTION)",0.00952,0.0,0.0,24.64
+INL_KAZ,KAZ,cpc,G_CPC,pipeline,liquid_bulk,KAZ_west,Novorossiysk,BLACK,gw_cpc,1511.0,fixed (TITR or CPC length),0.0,"pipeline (no holding cost, ASSUMPTION)",0.00952,0.0,0.0,14.38
+INL_KAZ,KAZ,mc_poti,G_MC_POTI,rail,dry_bulk,KAZ_centre,Poti,BLACK,gw_titr,3550.0,fixed (TITR or CPC length),17.0,TITR transit time,0.0165,19.8,1.86,80.24
+INL_KAZ,KAZ,mc_poti,G_MC_POTI,rail,general,KAZ_centre,Poti,BLACK,gw_titr,3550.0,fixed (TITR or CPC length),17.0,TITR transit time,0.028,19.8,3.16,122.36
+INL_KAZ,KAZ,mc_poti,G_MC_POTI,rail,liquid_bulk,KAZ_west,Poti,BLACK,gw_titr,2025.0,fixed (TITR or CPC length),9.0,TITR transit time,0.069,19.8,7.79,167.32
+INL_KAZ,KAZ,mc_turkey,G_MC_TURKEY,rail,dry_bulk,KAZ_centre,Mersin,MED_E,gw_titr,4582.3,fixed 3742 km to Erzurum + great circle x circuity,12.2,TITR transit time,0.0165,19.8,1.86,97.27
+INL_KAZ,KAZ,mc_turkey,G_MC_TURKEY,rail,general,KAZ_centre,Mersin,MED_E,gw_titr,4582.3,fixed 3742 km to Erzurum + great circle x circuity,12.2,TITR transit time,0.028,19.8,3.16,151.27
+INL_KAZ,KAZ,mc_turkey,G_MC_TURKEY,rail,liquid_bulk,KAZ_west,Mersin,MED_E,gw_titr,2276.7,great circle x circuity,8.7,km / average TITR rail speed (ASSUMPTION),0.069,19.8,7.79,184.69
+INL_KAZ,KAZ,btc,G_BTC,pipeline,liquid_bulk,KAZ_west,Ceyhan,MED_E,gw_btc,2170.8,great circle x circuity,0.0,"pipeline (no holding cost, ASSUMPTION)",0.00952,0.0,1.07,21.73
+INL_KAZ,KAZ,cn_lyg,G_CN_LYG,rail,dry_bulk,KAZ_centre,Lianyungang,CN_N,gw_cn_lyg,5104.8,great circle x circuity,19.5,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,104.03
+INL_KAZ,KAZ,cn_lyg,G_CN_LYG,rail,general,KAZ_centre,Lianyungang,CN_N,gw_cn_lyg,5104.8,great circle x circuity,19.5,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,162.73
+INL_KAZ,KAZ,cn_lyg,G_CN_LYG,rail,liquid_bulk,KAZ_west,Lianyungang,CN_N,gw_cn_lyg,7070.5,great circle x circuity,27.1,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,507.67
+INL_KAZ,KAZ,ir_bnd,G_IR_BND,rail,dry_bulk,KAZ_centre,Bandar Abbas,GULF,gw_ir,3627.7,great circle x circuity,13.9,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,79.66
+INL_KAZ,KAZ,ir_bnd,G_IR_BND,rail,general,KAZ_centre,Bandar Abbas,GULF,gw_ir,3627.7,great circle x circuity,13.9,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,121.38
+INL_KAZ,KAZ,ir_bnd,G_IR_BND,rail,liquid_bulk,KAZ_west,Bandar Abbas,GULF,gw_ir,2815.4,great circle x circuity,10.8,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,214.06
+INL_UZB,UZB,ru_black_rail,G_RU_BLACK,rail,dry_bulk,UZB,Novorossiysk,BLACK,gw_ru_rail,3212.0,great circle x circuity,12.3,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,72.8
+INL_UZB,UZB,ru_black_rail,G_RU_BLACK,rail,general,UZB,Novorossiysk,BLACK,gw_ru_rail,3212.0,great circle x circuity,12.3,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,109.73
+INL_UZB,UZB,ru_black_rail,G_RU_BLACK,rail,liquid_bulk,UZB,Novorossiysk,BLACK,gw_ru_rail,3212.0,great circle x circuity,12.3,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,241.43
+INL_UZB,UZB,ru_baltic_rail,G_RU_BALTIC,rail,dry_bulk,UZB,Ust-Luga,BALTIC,gw_ru_rail,4317.9,great circle x circuity,16.5,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,91.05
+INL_UZB,UZB,ru_baltic_rail,G_RU_BALTIC,rail,general,UZB,Ust-Luga,BALTIC,gw_ru_rail,4317.9,great circle x circuity,16.5,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,140.7
+INL_UZB,UZB,ru_baltic_rail,G_RU_BALTIC,rail,liquid_bulk,UZB,Ust-Luga,BALTIC,gw_ru_rail,4317.9,great circle x circuity,16.5,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,317.74
+INL_UZB,UZB,mc_poti,G_MC_POTI,rail,dry_bulk,UZB,Poti,BLACK,gw_titr,2854.0,great circle x circuity,10.9,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,1.86,68.76
+INL_UZB,UZB,mc_poti,G_MC_POTI,rail,general,UZB,Poti,BLACK,gw_titr,2854.0,great circle x circuity,10.9,km / average TITR rail speed (ASSUMPTION),0.028,19.8,3.16,102.88
+INL_UZB,UZB,mc_poti,G_MC_POTI,rail,liquid_bulk,UZB,Poti,BLACK,gw_titr,2854.0,great circle x circuity,10.9,km / average TITR rail speed (ASSUMPTION),0.069,19.8,7.79,224.52
+INL_UZB,UZB,mc_turkey,G_MC_TURKEY,rail,dry_bulk,UZB,Mersin,MED_E,gw_titr,3762.5,great circle x circuity,14.4,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,1.86,83.74
+INL_UZB,UZB,mc_turkey,G_MC_TURKEY,rail,general,UZB,Mersin,MED_E,gw_titr,3762.5,great circle x circuity,14.4,km / average TITR rail speed (ASSUMPTION),0.028,19.8,3.16,128.31
+INL_UZB,UZB,mc_turkey,G_MC_TURKEY,rail,liquid_bulk,UZB,Mersin,MED_E,gw_titr,3762.5,great circle x circuity,14.4,km / average TITR rail speed (ASSUMPTION),0.069,19.8,7.79,287.2
+INL_UZB,UZB,cn_lyg,G_CN_LYG,rail,dry_bulk,UZB,Lianyungang,CN_N,gw_cn_lyg,5491.0,great circle x circuity,21.0,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,110.4
+INL_UZB,UZB,cn_lyg,G_CN_LYG,rail,general,UZB,Lianyungang,CN_N,gw_cn_lyg,5491.0,great circle x circuity,21.0,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,173.55
+INL_UZB,UZB,cn_lyg,G_CN_LYG,rail,liquid_bulk,UZB,Lianyungang,CN_N,gw_cn_lyg,5491.0,great circle x circuity,21.0,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,398.68
+INL_UZB,UZB,ir_bnd,G_IR_BND,rail,dry_bulk,UZB,Bandar Abbas,GULF,gw_ir,2469.1,great circle x circuity,9.5,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,60.54
+INL_UZB,UZB,ir_bnd,G_IR_BND,rail,general,UZB,Bandar Abbas,GULF,gw_ir,2469.1,great circle x circuity,9.5,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,88.94
+INL_UZB,UZB,ir_bnd,G_IR_BND,rail,liquid_bulk,UZB,Bandar Abbas,GULF,gw_ir,2469.1,great circle x circuity,9.5,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,190.17
+INL_KGZ,KGZ,ru_black_rail,G_RU_BLACK,rail,dry_bulk,KGZ,Novorossiysk,BLACK,gw_ru_rail,3668.5,great circle x circuity,14.0,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,80.33
+INL_KGZ,KGZ,ru_black_rail,G_RU_BLACK,rail,general,KGZ,Novorossiysk,BLACK,gw_ru_rail,3668.5,great circle x circuity,14.0,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,122.52
+INL_KGZ,KGZ,ru_black_rail,G_RU_BLACK,rail,liquid_bulk,KGZ,Novorossiysk,BLACK,gw_ru_rail,3668.5,great circle x circuity,14.0,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,272.93
+INL_KGZ,KGZ,ru_baltic_rail,G_RU_BALTIC,rail,dry_bulk,KGZ,Ust-Luga,BALTIC,gw_ru_rail,4516.2,great circle x circuity,17.3,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,94.32
+INL_KGZ,KGZ,ru_baltic_rail,G_RU_BALTIC,rail,general,KGZ,Ust-Luga,BALTIC,gw_ru_rail,4516.2,great circle x circuity,17.3,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,146.25
+INL_KGZ,KGZ,ru_baltic_rail,G_RU_BALTIC,rail,liquid_bulk,KGZ,Ust-Luga,BALTIC,gw_ru_rail,4516.2,great circle x circuity,17.3,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,331.42
+INL_KGZ,KGZ,mc_poti,G_MC_POTI,rail,dry_bulk,KGZ,Poti,BLACK,gw_titr,3355.1,great circle x circuity,12.8,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,1.86,77.02
+INL_KGZ,KGZ,mc_poti,G_MC_POTI,rail,general,KGZ,Poti,BLACK,gw_titr,3355.1,great circle x circuity,12.8,km / average TITR rail speed (ASSUMPTION),0.028,19.8,3.16,116.91
+INL_KGZ,KGZ,mc_poti,G_MC_POTI,rail,liquid_bulk,KGZ,Poti,BLACK,gw_titr,3355.1,great circle x circuity,12.8,km / average TITR rail speed (ASSUMPTION),0.069,19.8,7.79,259.1
+INL_KGZ,KGZ,mc_turkey,G_MC_TURKEY,rail,dry_bulk,KGZ,Mersin,MED_E,gw_titr,4304.5,great circle x circuity,16.5,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,1.86,92.69
+INL_KGZ,KGZ,mc_turkey,G_MC_TURKEY,rail,general,KGZ,Mersin,MED_E,gw_titr,4304.5,great circle x circuity,16.5,km / average TITR rail speed (ASSUMPTION),0.028,19.8,3.16,143.49
+INL_KGZ,KGZ,mc_turkey,G_MC_TURKEY,rail,liquid_bulk,KGZ,Mersin,MED_E,gw_titr,4304.5,great circle x circuity,16.5,km / average TITR rail speed (ASSUMPTION),0.069,19.8,7.79,324.6
+INL_KGZ,KGZ,cn_lyg,G_CN_LYG,rail,dry_bulk,KGZ,Lianyungang,CN_N,gw_cn_lyg,4924.6,great circle x circuity,18.9,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,101.06
+INL_KGZ,KGZ,cn_lyg,G_CN_LYG,rail,general,KGZ,Lianyungang,CN_N,gw_cn_lyg,4924.6,great circle x circuity,18.9,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,157.69
+INL_KGZ,KGZ,cn_lyg,G_CN_LYG,rail,liquid_bulk,KGZ,Lianyungang,CN_N,gw_cn_lyg,4924.6,great circle x circuity,18.9,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,359.59
+INL_KGZ,KGZ,ir_bnd,G_IR_BND,rail,dry_bulk,KGZ,Bandar Abbas,GULF,gw_ir,3015.3,great circle x circuity,11.5,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,69.55
+INL_KGZ,KGZ,ir_bnd,G_IR_BND,rail,general,KGZ,Bandar Abbas,GULF,gw_ir,3015.3,great circle x circuity,11.5,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,104.23
+INL_KGZ,KGZ,ir_bnd,G_IR_BND,rail,liquid_bulk,KGZ,Bandar Abbas,GULF,gw_ir,3015.3,great circle x circuity,11.5,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,227.86
+INL_TJK,TJK,ru_black_rail,G_RU_BLACK,rail,dry_bulk,TJK,Novorossiysk,BLACK,gw_ru_rail,3306.1,great circle x circuity,12.7,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,74.35
+INL_TJK,TJK,ru_black_rail,G_RU_BLACK,rail,general,TJK,Novorossiysk,BLACK,gw_ru_rail,3306.1,great circle x circuity,12.7,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,112.37
+INL_TJK,TJK,ru_black_rail,G_RU_BLACK,rail,liquid_bulk,TJK,Novorossiysk,BLACK,gw_ru_rail,3306.1,great circle x circuity,12.7,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,247.92
+INL_TJK,TJK,ru_baltic_rail,G_RU_BALTIC,rail,dry_bulk,TJK,Ust-Luga,BALTIC,gw_ru_rail,4582.2,great circle x circuity,17.5,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,95.41
+INL_TJK,TJK,ru_baltic_rail,G_RU_BALTIC,rail,general,TJK,Ust-Luga,BALTIC,gw_ru_rail,4582.2,great circle x circuity,17.5,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,148.1
+INL_TJK,TJK,ru_baltic_rail,G_RU_BALTIC,rail,liquid_bulk,TJK,Ust-Luga,BALTIC,gw_ru_rail,4582.2,great circle x circuity,17.5,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,335.97
+INL_TJK,TJK,mc_poti,G_MC_POTI,rail,dry_bulk,TJK,Poti,BLACK,gw_titr,2902.6,great circle x circuity,11.1,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,1.86,69.56
+INL_TJK,TJK,mc_poti,G_MC_POTI,rail,general,TJK,Poti,BLACK,gw_titr,2902.6,great circle x circuity,11.1,km / average TITR rail speed (ASSUMPTION),0.028,19.8,3.16,104.24
+INL_TJK,TJK,mc_poti,G_MC_POTI,rail,liquid_bulk,TJK,Poti,BLACK,gw_titr,2902.6,great circle x circuity,11.1,km / average TITR rail speed (ASSUMPTION),0.069,19.8,7.79,227.88
+INL_TJK,TJK,mc_turkey,G_MC_TURKEY,rail,dry_bulk,TJK,Mersin,MED_E,gw_titr,3740.4,great circle x circuity,14.3,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,1.86,83.38
+INL_TJK,TJK,mc_turkey,G_MC_TURKEY,rail,general,TJK,Mersin,MED_E,gw_titr,3740.4,great circle x circuity,14.3,km / average TITR rail speed (ASSUMPTION),0.028,19.8,3.16,127.69
+INL_TJK,TJK,mc_turkey,G_MC_TURKEY,rail,liquid_bulk,TJK,Mersin,MED_E,gw_titr,3740.4,great circle x circuity,14.3,km / average TITR rail speed (ASSUMPTION),0.069,19.8,7.79,285.68
+INL_TJK,TJK,cn_lyg,G_CN_LYG,rail,dry_bulk,TJK,Lianyungang,CN_N,gw_cn_lyg,5601.0,great circle x circuity,21.4,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,112.22
+INL_TJK,TJK,cn_lyg,G_CN_LYG,rail,general,TJK,Lianyungang,CN_N,gw_cn_lyg,5601.0,great circle x circuity,21.4,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,176.63
+INL_TJK,TJK,cn_lyg,G_CN_LYG,rail,liquid_bulk,TJK,Lianyungang,CN_N,gw_cn_lyg,5601.0,great circle x circuity,21.4,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,406.27
+INL_TJK,TJK,ir_bnd,G_IR_BND,rail,dry_bulk,TJK,Bandar Abbas,GULF,gw_ir,2160.5,great circle x circuity,8.3,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,55.45
+INL_TJK,TJK,ir_bnd,G_IR_BND,rail,general,TJK,Bandar Abbas,GULF,gw_ir,2160.5,great circle x circuity,8.3,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,80.29
+INL_TJK,TJK,ir_bnd,G_IR_BND,rail,liquid_bulk,TJK,Bandar Abbas,GULF,gw_ir,2160.5,great circle x circuity,8.3,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,168.88
+INL_TKM,TKM,ru_black_rail,G_RU_BLACK,rail,dry_bulk,TKM,Novorossiysk,BLACK,gw_ru_rail,2335.7,great circle x circuity,8.9,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,58.34
+INL_TKM,TKM,ru_black_rail,G_RU_BLACK,rail,general,TKM,Novorossiysk,BLACK,gw_ru_rail,2335.7,great circle x circuity,8.9,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,85.2
+INL_TKM,TKM,ru_black_rail,G_RU_BLACK,rail,liquid_bulk,TKM,Novorossiysk,BLACK,gw_ru_rail,2335.7,great circle x circuity,8.9,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,180.96
+INL_TKM,TKM,ru_baltic_rail,G_RU_BALTIC,rail,dry_bulk,TKM,Ust-Luga,BALTIC,gw_ru_rail,4013.2,great circle x circuity,15.4,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,86.02
+INL_TKM,TKM,ru_baltic_rail,G_RU_BALTIC,rail,general,TKM,Ust-Luga,BALTIC,gw_ru_rail,4013.2,great circle x circuity,15.4,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,132.17
+INL_TKM,TKM,ru_baltic_rail,G_RU_BALTIC,rail,liquid_bulk,TKM,Ust-Luga,BALTIC,gw_ru_rail,4013.2,great circle x circuity,15.4,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,296.71
+INL_TKM,TKM,mc_poti,G_MC_POTI,rail,dry_bulk,TKM,Poti,BLACK,gw_titr,1869.1,great circle x circuity,7.2,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,1.86,52.5
+INL_TKM,TKM,mc_poti,G_MC_POTI,rail,general,TKM,Poti,BLACK,gw_titr,1869.1,great circle x circuity,7.2,km / average TITR rail speed (ASSUMPTION),0.028,19.8,3.16,75.3
+INL_TKM,TKM,mc_poti,G_MC_POTI,rail,liquid_bulk,TKM,Poti,BLACK,gw_titr,1869.1,great circle x circuity,7.2,km / average TITR rail speed (ASSUMPTION),0.069,19.8,7.79,156.56
+INL_TKM,TKM,mc_turkey,G_MC_TURKEY,rail,dry_bulk,TKM,Mersin,MED_E,gw_titr,2618.2,great circle x circuity,10.0,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,1.86,64.86
+INL_TKM,TKM,mc_turkey,G_MC_TURKEY,rail,general,TKM,Mersin,MED_E,gw_titr,2618.2,great circle x circuity,10.0,km / average TITR rail speed (ASSUMPTION),0.028,19.8,3.16,96.27
+INL_TKM,TKM,mc_turkey,G_MC_TURKEY,rail,liquid_bulk,TKM,Mersin,MED_E,gw_titr,2618.2,great circle x circuity,10.0,km / average TITR rail speed (ASSUMPTION),0.069,19.8,7.79,208.25
+INL_TKM,TKM,cn_lyg,G_CN_LYG,rail,dry_bulk,TKM,Lianyungang,CN_N,gw_cn_lyg,6726.0,great circle x circuity,25.8,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,130.78
+INL_TKM,TKM,cn_lyg,G_CN_LYG,rail,general,TKM,Lianyungang,CN_N,gw_cn_lyg,6726.0,great circle x circuity,25.8,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,208.13
+INL_TKM,TKM,cn_lyg,G_CN_LYG,rail,liquid_bulk,TKM,Lianyungang,CN_N,gw_cn_lyg,6726.0,great circle x circuity,25.8,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,483.9
+INL_TKM,TKM,ir_bnd,G_IR_BND,rail,dry_bulk,TKM,Bandar Abbas,GULF,gw_ir,1523.0,great circle x circuity,5.8,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,44.93
+INL_TKM,TKM,ir_bnd,G_IR_BND,rail,general,TKM,Bandar Abbas,GULF,gw_ir,1523.0,great circle x circuity,5.8,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,62.44
+INL_TKM,TKM,ir_bnd,G_IR_BND,rail,liquid_bulk,TKM,Bandar Abbas,GULF,gw_ir,1523.0,great circle x circuity,5.8,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,124.88
+INL_ARM,ARM,ir_bnd,G_IR_BND,rail,dry_bulk,ARM,Bandar Abbas,GULF,gw_ir,2254.2,great circle x circuity,8.6,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,56.99
+INL_ARM,ARM,ir_bnd,G_IR_BND,rail,general,ARM,Bandar Abbas,GULF,gw_ir,2254.2,great circle x circuity,8.6,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,82.92
+INL_ARM,ARM,ir_bnd,G_IR_BND,rail,liquid_bulk,ARM,Bandar Abbas,GULF,gw_ir,2254.2,great circle x circuity,8.6,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,175.34
+INL_ARM,ARM,ge_poti,G_GE_POTI,rail,dry_bulk,ARM,Poti,BLACK,,407.8,great circle x circuity,1.6,km / average TITR rail speed (ASSUMPTION),0.0165,19.8,0.0,26.53
+INL_ARM,ARM,ge_poti,G_GE_POTI,rail,general,ARM,Poti,BLACK,,407.8,great circle x circuity,1.6,km / average TITR rail speed (ASSUMPTION),0.028,19.8,0.0,31.22
+INL_ARM,ARM,ge_poti,G_GE_POTI,rail,liquid_bulk,ARM,Poti,BLACK,,407.8,great circle x circuity,1.6,km / average TITR rail speed (ASSUMPTION),0.069,19.8,0.0,47.94

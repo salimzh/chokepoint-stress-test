@@ -25,14 +25,19 @@ ore on Capesizes, must take another route).
 Route cost per tonne (SPEC §3.2, by class §3.6):
     c[k,r] = shipping_cost_per_tonne_nm[g] x length_nm[r]              shipping (fuel, crew, ship)
            + sum of tolls of the canals on route r                     tolls (Suez, Panama)
-           + value_per_tonne[k] x holding_rate_per_day x sail_days[r]  holding (cargo's capital
-                                                                       is tied up while at sea)
+           + value_per_tonne[k] x holding_rate_per_day                  holding (cargo's capital
+                                  x (sail_days[r] + land_days[r])      is tied up at sea and, on
+                                                                       gateway routes, on the rail leg)
            + panama_friction f (only on routes through Panama, see below)
            + pipeline tariff x number of pipelines on route r (bypass pipelines, crude oil only,
                                                               see pipelines.py)
            + land cost of the land leg (Central Asian gateway routes only, Phase 4c,
                                        see gateways.py)
-    P[k]   = lost_trade_factor x value_per_tonne[k]
+    P[k]   = c_min[k] + lost_trade_factor x value_per_tonne[k]
+             c_min[k] = cost of the cheapest route of k at baseline (all routes open,
+                        Panama friction included). A trade observed at baseline must be worth at
+                        least what it costs to deliver; on top of that it loses a share of its value.
+                        (Human decision at the Checkpoint 4c review: "revealed-preference floor".)
 
 Tolls are transfers (human decision): they move money from shippers to Egypt
 and Panama but use up nothing. So we report, for every solution,
@@ -76,7 +81,7 @@ Run from the project folder:   python src/model.py      (Checkpoint 3 report)
 
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -152,18 +157,25 @@ def observed_annual(daily: pd.DataFrame, config: dict) -> pd.Series:
 @dataclass
 class Network:
     """Everything the LP needs, apart from the capacities."""
-    pairs: pd.DataFrame   # k: o, d, class, energy, crude, tonnes, value_usd, value_per_tonne_usd, penalty, panama_share
+    pairs: pd.DataFrame   # k: o, d, class, energy, crude, tonnes, value_usd, value_per_tonne_usd, panama_share,
+                          #    cheapest_route_cost (c_min), penalty (P = c_min + lost_trade_factor x value)
     paths: pd.DataFrame   # variable x[k,r]: k, o, d, class, energy, crude, route_id, passages, pipeline, link,
-                          #                  shipping, toll, holding, friction, pipeline_cost, land, cost
+                          #                  land_days, shipping, toll, holding, friction, pipeline_cost, land, cost
     crosses: pd.DataFrame  # 1 if path (column) crosses passage (row), else 0
     tolls: dict           # canal -> toll per tonne
     friction: float = 0.0  # Panama friction f, USD per tonne (calibrated, see calibrate())
+    extra: tuple = None   # more "<=" rows over the paths (Phase 4d, switching.py): (sparse matrix,
+                          # right-hand sides in tonnes, row names); None for the plain model
 
 
 def total_cost(paths: pd.DataFrame) -> pd.Series:
-    """c[k,r] = shipping + tolls + holding + Panama friction + pipeline tariffs + land leg (USD per tonne)."""
-    return (paths["shipping"] + paths["toll"] + paths["holding"] + paths["friction"] + paths["pipeline_cost"]
+    """
+    c[k,r] = shipping + tolls + holding + Panama friction + pipeline tariffs + land leg (USD per tonne)
+             + switching premium (Phase 4d paths only: column `switching`, see switching.py).
+    """
+    cost = (paths["shipping"] + paths["toll"] + paths["holding"] + paths["friction"] + paths["pipeline_cost"]
             + paths["land"])
+    return cost + paths["switching"] if "switching" in paths else cost
 
 
 def real_cost(paths: pd.DataFrame) -> pd.Series:
@@ -172,15 +184,17 @@ def real_cost(paths: pd.DataFrame) -> pd.Series:
 
 
 def route_costs(paths: pd.DataFrame, config: dict, friction: float = 0.0) -> pd.DataFrame:
-    """Add the six parts of c[k,r] (USD per tonne) and their sum; shipping rate by class."""
+    """Add the six parts of c[k,r] (USD per tonne) and their sum; shipping rate by class; days on land."""
     costs = config["costs"]
     tolls = costs["toll_per_tonne"]
     tariff = config["pipelines"]["tariff_usd_per_t"] if config.get("pipelines") else 0.0
     rate = paths["class"].map(costs["shipping_cost_per_tonne_nm"])
+    land_days = gateways.land_time(paths, config)        # 0 except on the rail legs of gateway routes
     paths = paths.assign(
         shipping=rate * paths["length_nm"],
         toll=[sum(tolls.get(p, 0.0) for p in ps) for ps in paths["passages"]],
-        holding=paths["value_per_tonne_usd"] * costs["holding_rate_per_day"] * paths["sail_days"],
+        land_days=land_days,
+        holding=paths["value_per_tonne_usd"] * costs["holding_rate_per_day"] * (paths["sail_days"] + land_days),
         friction=[friction if "panama" in ps else 0.0 for ps in paths["passages"]],
         pipeline_cost=[tariff * len(name.split("+")) if name else 0.0 for name in paths["pipeline"]],
         land=gateways.land_cost(paths, config))
@@ -188,17 +202,34 @@ def route_costs(paths: pd.DataFrame, config: dict, friction: float = 0.0) -> pd.
 
 
 def with_friction(network: Network, friction: float) -> Network:
-    """The same network with Panama friction f (USD/t) on every route through Panama."""
+    """
+    The same network with Panama friction f (USD/t) on every route through Panama. The penalty
+    floor c_min changes with f (for pairs whose cheapest route crosses Panama), so P is recomputed.
+    """
     through = network.crosses.loc["panama"].to_numpy() if "panama" in network.crosses.index else 0.0
     paths = network.paths.assign(friction=friction * through)
     paths["cost"] = total_cost(paths)
-    return Network(network.pairs, paths, network.crosses, network.tolls, friction)
+    factor = network.pairs["penalty"] - network.pairs["cheapest_route_cost"]   # = lost_trade_factor x value
+    pairs = with_penalty(network.pairs, paths, factor)
+    return replace(network, pairs=pairs, paths=paths, friction=friction)
+
+
+def with_penalty(pairs: pd.DataFrame, paths: pd.DataFrame, value_part: pd.Series) -> pd.DataFrame:
+    """
+    P[k] = c_min[k] + value_part[k], where c_min[k] = cost of the cheapest route of k
+    and value_part = lost_trade_factor x value per tonne.
+    """
+    cheapest = paths.groupby("k")["cost"].min().reindex(pairs["k"]).to_numpy()
+    return pairs.assign(cheapest_route_cost=cheapest, penalty=cheapest + value_part.to_numpy())
 
 
 def scaled(network: Network, s: float) -> Network:
-    """The same network with all demand (tonnes and value) multiplied by s."""
-    return Network(scale_demand(network.pairs, s), network.paths, network.crosses, network.tolls,
-                   network.friction)
+    """The same network with all demand (tonnes and value) multiplied by s (and the extra rows' limits too)."""
+    extra = None
+    if network.extra is not None:
+        matrix, limit, names = network.extra
+        extra = (matrix, limit * s, names)
+    return replace(network, pairs=scale_demand(network.pairs, s), extra=extra)
 
 
 def crossing_matrix(paths: pd.DataFrame) -> pd.DataFrame:
@@ -218,7 +249,6 @@ def build_network(demand: pd.DataFrame, routes: pd.DataFrame, config: dict) -> N
     costs = config["costs"]
     routes = gateways.with_gateway_routes(pipelines.with_pipeline_routes(routes, config), config)
     pairs = demand.reset_index(drop=True).copy()
-    pairs["penalty"] = costs["lost_trade_factor"] * pairs["value_per_tonne_usd"]
     pairs["panama_share"] = pairs["class"].map(costs["panama_eligible_share"])
     if pairs["panama_share"].isna().any() or set(pairs["class"]) - set(costs["shipping_cost_per_tonne_nm"]):
         raise RuntimeError("A commodity class has no parameters in config.yaml -> costs")
@@ -233,6 +263,7 @@ def build_network(demand: pd.DataFrame, routes: pd.DataFrame, config: dict) -> N
     paths = route_costs(paths.sort_values(["k", "route_id"]).reset_index(drop=True), config)
     if set(pairs["k"]) - set(paths["k"]):
         raise RuntimeError("Some pairs with demand have no route")
+    pairs = with_penalty(pairs, paths, costs["lost_trade_factor"] * pairs["value_per_tonne_usd"])
     return Network(pairs, paths, crossing_matrix(paths), dict(costs["toll_per_tonne"]))
 
 
@@ -257,18 +288,23 @@ class Solution:
     panama_size_price: pd.Series  # USD per extra eligible tonne, per k with a Panama route
     capacity: pd.Series        # the capacities used
     seconds: float             # solve time
+    extra_price: pd.Series = None  # USD per extra tonne allowed, per extra row (Phase 4d), else None
 
 
 def panama_size_rows(network: Network) -> tuple:
     """
     The ship-size rows: for every k with at least one route through Panama,
         sum of x[k,r] over those routes <= panama_share[k] x d[k].
+    A k whose panama_share is empty (NaN) gets no row here: in Phase 4d the crude importers
+    get their ship-size rows pair by pair instead (switching.py).
     Returns (sparse matrix over the paths, right-hand sides, the k of each row).
     """
     n_paths = len(network.paths)
     if "panama" not in network.crosses.index:
         return sparse.csr_matrix((0, n_paths)), np.array([]), np.array([], dtype=int)
-    panama_paths = np.flatnonzero(network.crosses.loc["panama"].to_numpy())
+    through = network.crosses.loc["panama"].to_numpy() > 0
+    has_share = network.pairs["panama_share"].notna().to_numpy()[network.paths["k"].to_numpy()]
+    panama_paths = np.flatnonzero(through & has_share)
     path_k = network.paths["k"].to_numpy()[panama_paths]
     row_ks = np.unique(path_k)
     row_of = {k: row for row, k in enumerate(row_ks)}
@@ -282,7 +318,7 @@ def lp_matrices(network: Network, capacity: pd.Series) -> dict:
     """
     The LP in the form scipy wants:  min c.z  s.t.  A_ub z <= b_ub,  A_eq z = b_eq,  z >= 0,
     with z = (x for every path, then u for every k). The "<=" rows are the
-    capacity rows first, then the Panama ship-size rows.
+    capacity rows first, then the Panama ship-size rows, then the extra rows (Phase 4d only).
     """
     n_paths, n_pairs = len(network.paths), len(network.pairs)
     # Demand rows: k's row has a 1 for each of its paths and a 1 for u[k].
@@ -292,12 +328,15 @@ def lp_matrices(network: Network, capacity: pd.Series) -> dict:
     # Capacity rows: chokepoint c's row has a 1 for each path crossing c (u is never in it).
     capacity_rows = sparse.csr_matrix(network.crosses.reindex(capacity.index, fill_value=0.0).to_numpy())
     size_rows, size_limit, size_ks = panama_size_rows(network)
-    rows = sparse.vstack([capacity_rows, size_rows])
+    extra_rows, extra_limit = sparse.csr_matrix((0, n_paths)), np.array([])
+    if network.extra is not None:
+        extra_rows, extra_limit, _ = network.extra
+    rows = sparse.vstack([capacity_rows, size_rows, extra_rows])
     a_ub = sparse.hstack([rows, sparse.csr_matrix((rows.shape[0], n_pairs))], format="csr")
     return {"c": np.concatenate([network.paths["cost"], network.pairs["penalty"]]),
             "A_eq": a_eq, "b_eq": network.pairs["tonnes"].to_numpy(),
             "A_ub": a_ub if rows.shape[0] else None,
-            "b_ub": np.concatenate([capacity.to_numpy(), size_limit]) if rows.shape[0] else None,
+            "b_ub": np.concatenate([capacity.to_numpy(), size_limit, extra_limit]) if rows.shape[0] else None,
             "size_ks": size_ks}
 
 
@@ -325,7 +364,7 @@ def solve(network: Network, capacity: pd.Series) -> Solution:
     seconds = time.perf_counter() - start
     if result.status != 0:
         raise RuntimeError(f"LP not solved: {result.message}")
-    n_paths, n_cap = len(network.paths), len(capacity)
+    n_paths, n_cap, n_size = len(network.paths), len(capacity), len(lp["size_ks"])
     x, u = result.x[:n_paths], result.x[n_paths:]
     # Sign convention of the duals (SPEC §3.3). scipy reports
     #     marginal[c] = d(objective) / d(b_ub[c]),
@@ -341,8 +380,10 @@ def solve(network: Network, capacity: pd.Series) -> Solution:
     return Solution(x=x, u=u, objective=result.fun, flows=by_class.sum(axis=1), flows_by_class=by_class,
                     flows_by_energy=group_flows(network, x, "energy", ENERGY),
                     shadow_price=pd.Series(-marginals[:n_cap], index=capacity.index, dtype=float),
-                    panama_size_price=pd.Series(-marginals[n_cap:], index=lp["size_ks"], dtype=float),
-                    capacity=capacity, seconds=seconds)
+                    panama_size_price=pd.Series(-marginals[n_cap:n_cap + n_size], index=lp["size_ks"], dtype=float),
+                    capacity=capacity, seconds=seconds,
+                    extra_price=(pd.Series(-marginals[n_cap + n_size:], index=network.extra[2], dtype=float)
+                                 if network.extra is not None else None))
 
 
 # ---------------------------------------------------------------------------

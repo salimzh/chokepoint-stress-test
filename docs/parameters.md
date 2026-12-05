@@ -88,7 +88,7 @@ EIA gives **capacity, not spare capacity**. The page does not say how much of th
 | Parameter | Value used | Unit | Exact number found | Source | Date | How read |
 |---|---|---|---|---|---|---|
 | costs.holding_rate_per_day | 0.00025 | share of cargo value per day | about 9% per year | SPEC.md §3.2 default | — | **ASSUMPTION** |
-| costs.lost_trade_factor | 0.5 | share of cargo value per unserved tonne | — | SPEC.md §3.2 default | — | **ASSUMPTION** |
+| costs.lost_trade_factor | 0.5 | share of cargo value per unserved tonne | penalty P[k] = c_min[k] + factor × value per tonne (revealed-preference floor; c_min = cheapest baseline route cost of k, tolls included) | SPEC.md §3.2 default; floor by human decision at the Checkpoint 4c review | — | **ASSUMPTION** (floor: human decision) |
 | routing.speed_knots | 14 | knots | — | SPEC.md §3.2 default | — | **ASSUMPTION** |
 
 ## 5. Capacities, scale factor and Panama friction
@@ -98,12 +98,12 @@ EIA gives **capacity, not spare capacity**. The page does not say how much of th
 | capacity.percentile | 99 | percentile of daily tonnes | — | SPEC.md §3.4 default | — | **ASSUMPTION** |
 | capacity window | 2019-01-01 to 2023-10-31 | dates | — | SPEC.md §3.4 | — | SPEC |
 | capacity.field | PortWatch `capacity` | t per day | daily estimated cargo tonnes | [IMF PortWatch, Daily Chokepoints Data](https://portwatch.imf.org/) | 2019-01-01 to 2026-11-29 | page (API, cached in data/raw/) |
-| scale factor s | 1.2624 | — | observed 3,858 Mt / modeled 3,056 Mt (Malacca + Suez + Panama; pipelines and, since Phase 4c, the Central Asian gateway rows kept at their capacity, so s is found by repeating s ← s × observed / modeled) | computed (SPEC §3.4) | pre-crisis window | computed, **in-sample** |
-| Panama friction f | 2.88 | USD/t on every route through Panama | modeled baseline Panama flow 323.2 Mt vs target 321.7 Mt | computed by bisection (SPEC §3.7) | pre-crisis window | computed, **in-sample** |
+| scale factor s | 1.2615 | — | observed 3,858 Mt / modeled 3,058 Mt (Malacca + Suez + Panama; pipelines and, since Phase 4c, the Central Asian gateway rows kept at their capacity, so s is found by repeating s ← s × observed / modeled) | computed (SPEC §3.4) | pre-crisis window | computed, **in-sample** |
+| Panama friction f | 2.88 | USD/t on every route through Panama | modeled baseline Panama flow 323.0 Mt vs target 321.7 Mt | computed by bisection (SPEC §3.7) | pre-crisis window | computed, **in-sample** |
 | calibration.panama_friction search interval, tolerance, steps | [0, 100], 0.5 Mt, 40 | USD/t, Mt, steps | — | — | — | **ASSUMPTION** |
-| fit_second_reference | Bosporus, 2024-01-01 to 2024-12-31 | dates | observed 2024: 433.4 Mt (2019–23 mean 436.5 Mt); modeled 459.2 Mt (ratio 1.06 and 1.05) | human decision before Phase 4c (demand is BACI 2024; the 2019–23 mean includes years when Ukraine's sea exports were disrupted) | 2024 | human decision; reporting only (not used to calibrate) |
+| fit_second_reference | Bosporus, 2024-01-01 to 2024-12-31 | dates | observed 2024: 433.4 Mt (2019–23 mean 436.5 Mt); modeled 456.8 Mt (ratio 1.05 and 1.05) | human decision before Phase 4c (demand is BACI 2024; the 2019–23 mean includes years when Ukraine's sea exports were disrupted) | 2024 | human decision; reporting only (not used to calibrate) |
 
-s and f are the only numbers fitted to data, and both are fitted to the pre-crisis baseline only. The 2024 Red Sea and 2026 Hormuz / Bab-el-Mandeb validations use no fitted number, so they are out-of-sample tests. The LP flow moves in steps, so f stops at the closest step: 323.2 Mt, 1.5 Mt above the target.
+s and f are the only numbers fitted to data, and both are fitted to the pre-crisis baseline only. The 2024 Red Sea and 2026 Hormuz / Bab-el-Mandeb validations use no fitted number, so they are out-of-sample tests. The LP flow moves in steps, so f stops at the closest step: 323.0 Mt, 1.3 Mt above the target.
 
 ## 6. Demand
 
@@ -133,8 +133,8 @@ s and f are the only numbers fitted to data, and both are fitted to the pre-cris
 | log rule (robustness note only) | log-distance of the average shadow price to the rerouting premium vs the penalty | — | — | Checkpoint 4b rule, kept as `classification_log_rule` | — | **ASSUMPTION** |
 | scenarios.auto_cap.threshold_pct | 20 | % change vs cap reference | — | human decision after Checkpoint 4b | — | human decision |
 | scenarios.auto_cap.never_capped | Suez, Cape of Good Hope, Southeast Asian straits (Malacca, Sunda) | — | — | human decision after Checkpoint 4b ("the ones being compared") | — | human decision |
-| incidence.provisional | KAZ, KGZ, TJK, TKM, UZB, ARM | ISO3 | — | human decision after Checkpoint 4b (until Phase 4c is done); set to False after Phase 4c is approved, column kept (human decision after the Checkpoint 4b follow-ups) | — | human decision |
-| index clipping | clip to [0, 1]; flag `index_clipped` when the raw index is outside [−0.01, 1.01]; empty when Δ social cost < 1 million USD (also when negative) | — | e.g. 49.5-percentile run, Malacca closure: rerouting 6.22 bn, net lost trade −0.21 bn, raw index −0.035 | ours (Phase 4c), replaces the approved error rule; see [model.md](model.md) §1 | — | **ASSUMPTION** (listed at Checkpoint 4c) |
+| incidence.provisional | (empty) | ISO3 | — | human decision after Checkpoint 4b (KAZ, KGZ, TJK, TKM, UZB, ARM until Phase 4c is done); emptied at the Checkpoint 4c review ("Set provisional = False"), column kept | — | human decision |
+| index clipping | clip to [0, 1]; flag `index_clipped` when the raw index is outside [−0.01, 1.01]; empty when Δ social cost < 1 million USD (also when negative) | — | e.g. 49.5-percentile run, Malacca closure: rerouting 6.22 bn, net lost trade −0.21 bn, raw index −0.035 | ours (Phase 4c), replaces the earlier error rule; see [model.md](model.md) §1 | — | **ASSUMPTION** (approved at the Checkpoint 4c review) |
 | sensitivity.lost_trade_factors | 0.25, 0.75, 1.0 | — | — | SPEC §4.8 (±50%) + human decision after Checkpoint 4 (1.0) | — | SPEC / human decision |
 | sensitivity.factor | 0.5 | ± share | also applied to each class's freight rate (×0.5 / ×1.5 of the central value), in addition to the sourced [low, high] range | SPEC.md §4.8; per-class freight runs by human decision after the Checkpoint 4b follow-ups | — | SPEC / human decision |
 | sensitivity.percentile_cap | 100 | percentile | 99 × 1.5 = 148.5 is not a percentile | — | — | **ASSUMPTION** |
@@ -168,6 +168,9 @@ Coordinates and distances were added by the coding agent.
 | fixed_km: Atyrau → Poti | 2,025 | km | Kulsary → Batumi/Poti 2,025 km | same | 2026 | doc: page; Kulsary for Atyrau **ASSUMPTION** |
 | fixed_km: Karaganda → Mersin | 3,742 + great circle Erzurum → Mersin × circuity (= 4,582 km) | km | Zhana-Karagandy → Kars → Erzurum 3,742 km | same | 2026 | doc: page; extension **ASSUMPTION** |
 | fixed_km: Atyrau → Novorossiysk (CPC) | 1,511 | km | CPC length 1,511 km | Interfax, 1 Oct 2025 (gateways doc §3.1) | 2025 | doc: excerpt |
+| fixed_km days (holding cost on land) | Karaganda → Poti 17; Atyrau → Poti 9; Karaganda → Erzurum 9 (+ Erzurum → Mersin at rail_km_per_day = 12.2 days in all) | days | Zhana-Karagandy → Batumi/Poti 17; Kulsary → Batumi/Poti 9; Zhana-Karagandy → Kars → Erzurum 9 | TITR tariffs 2026 (gateways doc §3.2) | 2026 | doc: page; holding on land by human decision at the Checkpoint 4c review |
+| rail_km_per_day | 261.2 | km per day | 21,937 km / 84 days (the 7 rows of the TITR table) | computed from TITR tariffs 2026 (gateways doc §3.2) | 2026 | computed; using it for every rail leg without a TITR time **ASSUMPTION** (human decision: "distance / an average rail speed") |
+| holding on pipelines (CPC, Atyrau–Samara, BTC) | 0 days | — | — | as for the bypass pipelines (§3b) | — | **ASSUMPTION** |
 | circuity | 1.25 (sensitivity 1.1, 1.4) | × great circle | — | gateways doc §2.4 | — | **ASSUMPTION** |
 | earth_radius_km | 6,371.0088 | km | IUGG mean Earth radius | standard constant | — | constant |
 | rail_usd_per_tkm.dry_bulk | 0.0165 | USD per t-km | coal 58.59 USD/t / 3,550 km | TITR tariffs 2026 (gateways doc §3.2) | 2026 | doc: page (derived) |
@@ -187,8 +190,21 @@ Coordinates and distances were added by the coding agent.
 | observed_capacity gw_ir | (3.5 + 1.5) × 1.5 = 7.5 | Mt/yr | Kazakhstan–Iran 3.5 Mt; Uzbek cargo via Turkmenistan into Iran 1.5 Mt | Qazinform; Eurasianet | 2025 | doc: excerpt; headroom and adding the 1.5 Mt first **ASSUMPTION** |
 | sensitivity.headroom | 1.0, 1.5, 2.0 (also sets gw_titr = 4.12 × headroom) | × observed flow | — | gateways doc §4 | — | doc; gw_titr in these runs **ASSUMPTION** |
 | restriction.cut (S3, S5) | 0.97 on dry bulk of the Russian rail links | share | Kazakh coal transit to Europe via Russia 1 Mt → 0.03 Mt, Aug → Oct 2026 | Times of Central Asia | 2026 | doc: excerpt; a dry-bulk row at 3% of gw_ru_rail **ASSUMPTION** |
-| scenarios (S1–S5, S6 = policy) | S5 closes Hormuz and Bab-el-Mandeb completely | — | — | gateways doc §2.5 | — | doc; capacity 0 in S5 **ASSUMPTION** |
+| scenarios (S1–S5-worst, S6 = policy) | S5: Hormuz, Bab-el-Mandeb and Bosporus capped at their observed 2026 levels (validation B stage 2: relative caps, ±20% rule); S5-worst: Hormuz and Bab-el-Mandeb closed; both with the Russian rail restriction | — | — | gateways doc §2.5; human decision at the Checkpoint 4c review | — | human decision |
+| scale factor for INL_ pairs (sensitivity) | s = 1 (other pairs keep s = 1.2615) | — | — | human decision at the Checkpoint 4c review | — | human decision |
 | observed_2025_mt (validation only) | CPC 64.8; Atyrau–Samara 9.2; BTC 1.263; TITR 4.12; Russian rail 21.5 (coal via Russian ports 11.7); Lianyungang 5.16; Iran 3.5 (KAZ) + 1.5 (UZB) | Mt | — | gateways doc §3.1, §3.4 (Kazakh Energy Ministry via Times of Central Asia; KazTransOil; Astana Times; KTZ; DKNews; Qazinform; Eurasianet) | 2025 | doc: excerpt |
 | container_usd_per_feu (sensitivity) | 6,450–6,900 (June 2026); 5,600–5,700 (Aug 2025) | USD per FEU | Xi'an → Alyat/Baku | TCRC via Georgia Today; Argus via index1520 | 2025–2026 | doc: excerpt (secondary) |
 | tonnes_per_feu | 19.66 | t per FEU | 2 × 9.83 t per loaded TEU | Eurostat (§1 above) | 2023 | file |
 | container rail rate (sensitivity, general cargo) | mid-price / 19.66 / (great circle Xi'an → Baku × circuity) | USD per t-km | — | computed | — | computed; method **ASSUMPTION** |
+
+## 10. Supplier switching for crude oil (`switching`, SPEC Phase 4d)
+
+| Parameter | Value used | Unit | Exact number found | Source | Date | How read |
+|---|---|---|---|---|---|---|
+| switching.delta_usd_per_t | 9.47 | USD per tonne | 2024 monthly "Crude oil, Brent" and "Crude oil, Dubai" ($/bbl); mean of the 12 monthly \|Brent − Dubai\| = 1.292 USD/bbl; × 7.33 bbl/t (`pipelines.barrels_per_tonne`) | [World Bank Commodity Price Data (The Pink Sheet), monthly prices](https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx), sheet "Monthly Prices" ("Updated on December 02, 2026"), linked from [worldbank.org/en/research/commodity-markets](https://www.worldbank.org/en/research/commodity-markets) | Jan–Dec 2024 | file (cached at `data/raw/worldbank/CMO-Historical-Data-Monthly.xlsx`; months in `data/processed/crude_spread_2024.csv`) |
+| (comparison) \|annual mean Brent − annual mean Dubai\| | not used | USD per tonne | 1.042 USD/bbl → 7.64 USD/t | same file | 2024 | file |
+| switching.delta_multipliers | 0, 2 | × delta | — | human decision at the Checkpoint 4c review | — | human decision |
+| switching.supply_headroom | 0 (base); 0.05 (sensitivity) | share of baseline exports | — | human decision at the Checkpoint 4c review ("+5% as an ASSUMPTION") | — | **ASSUMPTION** |
+| importer penalty P_j | tonne-weighted mean of the Model F penalties of j's baseline crude pairs | USD per tonne | — | ours (SPEC §4d.6) | — | **ASSUMPTION** (listed at Checkpoint 4d) |
+| value per tonne of a new pair | the exporter's tonne-weighted average crude value per tonne | USD per tonne | — | ours (SPEC §4d.6) | — | **ASSUMPTION** (listed at Checkpoint 4d) |
+

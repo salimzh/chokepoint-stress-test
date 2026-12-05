@@ -1,0 +1,12 @@
+gateway,observed_2025_Mt,modeled_Mt,modeled_over_observed,capacity_Mt,shadow_price_usd_per_t,rank_observed,rank_modeled,row,note
+"CPC, Kazakh oil",64.8,65.0498352,1.0038554814814815,72.5,0.0,1.0,1.0,gw_cpc,
+"Atyrau-Samara, Kazakh oil",9.2,0.0,0.0,17.42837653478854,0.0,3.0,6.5,gw_atyrau_samara,
+"BTC, Kazakh oil (Aktau -> Baku -> Ceyhan)",1.263,0.0,0.0,2.2,0.0,7.0,6.5,gw_btc,
+"Kazakh oil, all three pipelines",75.263,65.0498352,0.8643003228678102,,,,,,sum of the rows above
+"Middle Corridor (TITR), total",4.12,4.499999999999999,1.0922330097087376,4.5,39.60784656438122,6.0,5.0,gw_titr,observed includes transit of other countries (e.g. China); model: Central Asia only
+"Russian rail, Kazakh exports",21.5,19.31895921000001,0.8985562423255818,25.8,34.56,2.0,2.0,gw_ru_rail,model: rail to Russian Black Sea and Baltic ports only (no rail exports to third countries' land borders)
+"Russian ports, Kazakh coal",11.7,13.072231510000012,1.1172847444444456,,,,,,model: all dry bulk; observed: coal only
+Lianyungang (China-Kazakhstan terminal),5.16,5.281095809999999,1.023468180232558,7.74,0.0,4.0,4.0,gw_cn_lyg,observed includes Chinese transit cargo
+"Iran, Kazakhstan",3.5,1.0065998,0.28759994285714285,,,,,,
+"Iran, Uzbekistan",1.5,2.400948580000006,1.6006323866666705,,,,,,
+"Iran, all (gateway row)",5.0,7.500000000000005,1.500000000000001,7.5,45.243780132344085,5.0,3.0,gw_ir,

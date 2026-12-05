@@ -1,12 +1,12 @@
 gateway,observed_2025_Mt,modeled_Mt,modeled_unscaled_Mt,modeled_over_observed,capacity_Mt,shadow_price_usd_per_t,rank_observed,rank_modeled,row,note
-"CPC, Kazakh oil",64.8,72.5,57.42884779998842,1.1188271604938271,72.5,4.046713774705477,1.0,1.0,gw_cpc,
-"Atyrau-Samara, Kazakh oil",9.2,9.620976350163698,7.620987400011574,1.0457582989308367,17.42837653478854,0.0,3.0,3.0,gw_atyrau_samara,
+"CPC, Kazakh oil",64.8,72.49999999999999,57.46962412137771,1.118827160493827,72.5,4.046713774705477,1.0,1.0,gw_cpc,
+"Atyrau-Samara, Kazakh oil",9.2,9.562709198156847,7.580211078622281,1.0394249128431357,17.42837653478854,0.0,3.0,3.0,gw_atyrau_samara,
 "BTC, Kazakh oil (Aktau -> Baku -> Ceyhan)",1.263,0.0,0.0,0.0,2.2,0.0,7.0,7.0,gw_btc,
-"Kazakh oil, all three pipelines",75.263,82.1209763501637,65.0498352,1.0911201566528532,,,,,,sum of the rows above
-"Middle Corridor (TITR), total",4.12,4.500000000000003,3.5645491737923867,1.0922330097087385,4.5,5.83446181744182,6.0,5.0,gw_titr,observed includes transit of other countries (e.g. China); model: Central Asia only
-"Russian rail, Kazakh exports",21.5,14.91705270639563,11.8161262,0.693816404948634,25.8,0.0,2.0,2.0,gw_ru_rail,model: rail to Russian Black Sea and Baltic ports only (no rail exports to third countries' land borders)
-"Russian ports, Kazakh coal",11.7,6.079146097722517,4.815425599999999,0.5195851365574801,,,,,,model: all dry bulk; observed: coal only
-Lianyungang (China-Kazakhstan terminal),5.16,1.7430484479443134,1.3807070900000002,0.33780008681091345,7.74,0.0,4.0,6.0,gw_cn_lyg,observed includes Chinese transit cargo
-"Iran, Kazakhstan",3.5,0.611892077695612,0.48469319999999994,0.17482630791303203,,,,,,
-"Iran, Uzbekistan",1.5,2.6656289019267225,2.1115034,1.777085934617815,,,,,,
-"Iran, all (gateway row)",5.0,7.5,5.940915289653975,1.5,7.5,23.494767608839112,5.0,4.0,gw_ir,
+"Kazakh oil, all three pipelines",75.263,82.06270919815684,65.0498352,1.0903459760859497,,,,,,sum of the rows above
+"Middle Corridor (TITR), total",4.12,4.5,3.5670801178786173,1.0922330097087378,4.5,70.52946945388992,6.0,6.0,gw_titr,observed includes transit of other countries (e.g. China); model: Central Asia only
+"Russian rail, Kazakh exports",21.5,15.991853382344841,12.6764938329316,0.7438071340625507,25.8,63.614999999999995,2.0,2.0,gw_ru_rail,model: rail to Russian Black Sea and Baltic ports only (no rail exports to third countries' land borders)
+"Russian ports, Kazakh coal",11.7,7.681579466313688,6.089068752931599,0.6565452535310845,,,,,,model: all dry bulk; observed: coal only
+Lianyungang (China-Kazakhstan terminal),5.16,7.739999999999999,6.135377802751221,1.4999999999999998,7.74,18.33541238898512,4.0,4.0,gw_cn_lyg,observed includes Chinese transit cargo
+"Iran, Kazakhstan",3.5,0.5841531115480557,0.46304909999999994,0.1669008890137302,,,,,,
+"Iran, Uzbekistan",1.5,2.3084011580589343,1.82983375,1.5389341053726229,,,,,,
+"Iran, all (gateway row)",5.0,7.500000000000005,5.9451335297977,1.500000000000001,7.5,87.08220777905802,5.0,5.0,gw_ir,

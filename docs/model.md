@@ -13,7 +13,11 @@ A scenario (a closure, a validation, a step of a value curve) changes the **soci
     Δ social cost = Δ real resource cost + Δ lost trade
 
 - **Real resource cost** = what shipping really costs the world: sailing, holding the cargo, Panama friction and pipeline tariffs. Canal **tolls are left out**, because they are a payment from shippers to Egypt or Panama, not a cost to the world.
-- **Lost trade** = penalty × tonnes that are no longer shipped (penalty = `lost_trade_factor` × value per tonne, SPEC §3.2).
+- **Lost trade** = penalty × tonnes that are no longer shipped. Since the Checkpoint 4c review the penalty is a **revealed-preference floor** (SPEC §3.2):
+
+      P_k = c_min,k + lost_trade_factor × value per tonne_k
+
+  where c_min,k is the cost of pair k's cheapest route at baseline (the route cost the LP minimises, so tolls are included). A trade seen at baseline must be worth at least what it costs to deliver; losing it costs that much plus a share of its value.
 
 ### The three parts
 
@@ -44,7 +48,7 @@ The three parts add up exactly to the change in social cost:
 
     net lost trade = (b) + (c) = lost trade − |saved shipping|
 
-When a tonne is lost, the world loses its value (the penalty) but also stops paying for shipping it. Net lost trade counts only the difference. Then
+When a tonne is lost, the world loses its value (the penalty) but also stops paying for shipping it. Net lost trade counts only the difference. With the penalty floor, for a pair that was shipped on its cheapest route at baseline, net lost trade per tonne = c_min − (real cost per tonne) + lost_trade_factor × value = **toll of the cheapest route + lost_trade_factor × value** (the toll stays in because c_min includes it and the real cost does not). Then
 
     Δ social cost = rerouting cost + net lost trade
 
@@ -67,9 +71,9 @@ and both parts are normally ≥ 0.
   - Trade that was not shipped at baseline is now shipped, so **net lost trade < 0**. Example: in the 49.5-percentile run, closing Malacca sends other trade round the Cape. That frees Bab-el-Mandeb and Suez for 9 Mt of Gulf → western-Mediterranean dry bulk that was unserved at baseline. Result: rerouting 6.22 bn, net lost trade −0.21 bn, raw index −0.035.
   - Or trade is shipped more cheaply, so **rerouting < 0**.
 
-  These results are clipped and flagged in a column `index_clipped` (sensitivity: `clipped_<chokepoint>`) instead of stopping the program. This change was not approved in advance: it is an open question at Checkpoint 4c.
+  These results are clipped and flagged in a column `index_clipped` (sensitivity: `clipped_<chokepoint>`) instead of stopping the program. Approved by the human at the Checkpoint 4c review (2026-12-06).
 
-### Example: Hormuz closed (results of the Checkpoint 4b follow-ups)
+### Example: Hormuz closed (results of the Checkpoint 4b follow-ups, before the penalty floor)
 
 | Part | bn USD/yr |
 |---|---|
@@ -81,3 +85,46 @@ and both parts are normally ≥ 0.
 | index = 544.56 / 545.72 | 0.998 → 100%, non-substitutable |
 
 Without netting, lost trade alone (565.90) would be larger than the whole social cost (545.72), and the share would be above 100%.
+
+## 2. Holding cost on land legs (Phase 4c, changed at the Checkpoint 4c review)
+
+Code: `route_costs()` in [src/model.py](../src/model.py), `land_days()` in [src/gateways.py](../src/gateways.py).
+
+    holding = value per tonne × holding_rate_per_day × (sailing days + land days)
+
+| Land leg | Land days |
+|---|---|
+| Rail with a TITR transit time (Zhana-Karagandy → Poti 17, Kulsary → Poti 9, Zhana-Karagandy → Erzurum 9) | the TITR days (+ km / 261.2 for the Erzurum → Mersin extension) |
+| Other rail legs | km / 261.2 km per day (TITR table: 21,937 km in 84 days; `ASSUMPTION`) |
+| Pipelines (CPC, Atyrau–Samara, BTC) | 0 (`ASSUMPTION`, as for the bypass pipelines) |
+
+## 3. Supplier switching for crude oil: Model S (Phase 4d)
+
+Code: [src/switching.py](../src/switching.py). Model F = the model of Phases 3–4c (fixed bilateral demand).
+
+Notation (crude oil, HS 2709, scaled by s):
+
+| Symbol | Meaning |
+|---|---|
+| S_i | baseline crude exports of exporter region i |
+| D_j | baseline crude imports of importer region j |
+| B_ij | baseline crude tonnes from i to j (BACI) |
+| b_ijr, e_ijr | tonnes from i to j on route r: baseline relationship / new or expanded |
+| u_j | unserved crude of importer j |
+| c_ijr | route cost per tonne (as in Model F) |
+| δ | switching premium per tonne (9.47 USD/t: 2024 mean of monthly \|Brent − Dubai\| × 7.33 bbl/t) |
+| P_j | penalty of importer j = tonne-weighted mean of the Model F penalties of j's baseline crude pairs |
+
+The crude part of the LP:
+
+    minimise   Σ c_ijr b_ijr + Σ (c_ijr + δ) e_ijr + Σ P_j u_j     (+ the other classes, as in Model F)
+    subject to Σ_i Σ_r (b_ijr + e_ijr) + u_j = D_j              for every importer j
+               Σ_j Σ_r (b_ijr + e_ijr) ≤ S_i × (1 + headroom)    for every exporter i   (headroom 0; sensitivity 0.05)
+               Σ_r b_ijr ≤ B_ij                                   for every baseline pair (i, j)
+               Σ_{r through Panama} (b + e)_ijr ≤ share × Σ_r (b + e)_ijr   for every pair (i, j) with a Panama route
+               + every chokepoint, pipeline and gateway capacity row (all classes together)
+
+Pairs i → i are not allowed (no route; intra-region trade is not in the demand file).
+
+The decomposition of §1 works with **importer units** instead of pairs: c_j = baseline real cost per tonne of j's crude imports (including δ on the e-flows), and x_j + u_j = D_j stays fixed, so (a) + (b) + (c) = Δ social cost still holds. δ counts as a real resource cost.
+
