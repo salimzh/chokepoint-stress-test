@@ -19,11 +19,15 @@ forbid ("restrict") a passage, it returns the shortest route that avoids it.
   Step 1:  r0 = shortest route (the Northwest Passage is always forbidden).
   Step 2:  for each passage p on r0: shortest route that avoids p.
   Step 3:  for each route found in step 2: also avoid one more of ITS passages.
+  Extra:   Asia <-> Europe pairs also get the route that avoids Suez, Sunda
+           and Panama: through Malacca and around the Cape of Good Hope
+           (config.yaml -> routing.cape_via_malacca).
   Step 4:  two routes with the same passage set count as one (keep the
            shorter); keep at most 8 routes per pair, shortest first.
 Example: Shanghai -> Rotterdam.  r0 goes via Malacca + Bab-el-Mandeb + Suez
 + Gibraltar (10,514 nm). Avoiding Suez gives the Panama route (13,479 nm);
-avoiding Suez AND Panama (depth 2) gives the Cape of Good Hope (13,834 nm).
+avoiding Suez AND Panama (depth 2) gives the Cape of Good Hope through Sunda
+(13,834 nm); the extra candidate is the Cape through Malacca (14,010 nm).
 
 Run from the project folder:
     python src/routes.py --checks-only   # only the sanity checks
@@ -90,10 +94,15 @@ def shortest_route(origin: list, destination: list, restricted: frozenset):
 
 
 def call_searoute(origin: list, destination: list, restricted: frozenset):
-    """Ask searoute once. 'No path' comes back as an empty line plus a warning."""
+    """
+    Ask searoute once. 'No path' comes back as an empty line plus a warning.
+
+    Points are passed as tuples: when both points snap to the same network
+    node, searoute builds the line from our own points and needs them hashable.
+    """
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # we detect 'no path' ourselves below
-        feature = searoute.searoute(origin, destination, units="naut",
+        feature = searoute.searoute(tuple(origin), tuple(destination), units="naut",
                                     restrictions=sorted(restricted),
                                     return_passages=True)
     coords = feature.geometry["coordinates"]
@@ -111,16 +120,24 @@ def call_searoute(origin: list, destination: list, restricted: frozenset):
 # The restriction search for one pair (o, d)
 # ---------------------------------------------------------------------------
 def candidate_routes(origin: list, destination: list, always: frozenset,
-                     max_routes: int) -> list:
+                     max_routes: int, extra: tuple = ()) -> list:
     """
     SPEC.md §2.3 steps 1-4 for one ordered pair. Returns a list of routes,
     shortest first, each with a different passage set.
+
+    `extra` holds additional restriction sets to try for this pair (e.g. the
+    Cape-via-Malacca route for Asia-Europe pairs, see extra_restrictions).
     """
     found = []  # (route, restricted set that produced it)
     r0 = shortest_route(origin, destination, always)
     if r0 is None:
         return []
     found.append((r0, always))
+
+    for restricted in extra:                        # extra candidates
+        route = shortest_route(origin, destination, always | restricted)
+        if route is not None:
+            found.append((route, always | restricted))
 
     level1 = []
     for p in r0["passages"]:                        # step 2
@@ -138,6 +155,22 @@ def candidate_routes(origin: list, destination: list, always: frozenset,
                 found.append((route2, deeper))
 
     return keep_distinct_shortest(found, max_routes)  # step 4
+
+
+def extra_restrictions(o: str, d: str, routing: dict) -> tuple:
+    """
+    Extra restriction sets for the pair (o, d), from config.yaml.
+
+    Asia <-> Europe (both directions): forbid Suez, Sunda and Panama. The
+    shortest remaining route goes through Malacca and around the Cape of Good
+    Hope, the way ships went when they avoided the Red Sea in 2024.
+    The depth-2 search alone finds only the Cape route through Sunda.
+    """
+    cape = routing["cape_via_malacca"]
+    asia, europe = set(cape["asia"]), set(cape["europe"])
+    if (o in asia and d in europe) or (o in europe and d in asia):
+        return (frozenset(cape["restrict"]),)
+    return ()
 
 
 def keep_distinct_shortest(found: list, max_routes: int) -> list:
@@ -222,8 +255,7 @@ def route_rows(o: str, d: str, routes: list, speed_knots: float) -> list:
     } for route_id, route in enumerate(routes)]
 
 
-def build_all_routes(points: dict, always: frozenset, max_routes: int,
-                     speed_knots: float) -> pd.DataFrame:
+def build_all_routes(points: dict, always: frozenset, routing: dict) -> pd.DataFrame:
     """
     Run the restriction search for every ordered pair (o, d), o != d.
 
@@ -235,8 +267,10 @@ def build_all_routes(points: dict, always: frozenset, max_routes: int,
     for o in points:
         for d in points:
             if o != d:
-                routes = candidate_routes(points[o], points[d], always, max_routes)
-                rows.extend(route_rows(o, d, routes, speed_knots))
+                routes = candidate_routes(points[o], points[d], always,
+                                          routing["max_routes_per_pair"],
+                                          extra_restrictions(o, d, routing))
+                rows.extend(route_rows(o, d, routes, routing["speed_knots"]))
     return pd.DataFrame(rows)
 
 
@@ -305,7 +339,7 @@ MAP_PANELS = [
      "extent": (-180, 180, -60, 72),
      "routes": [("CN_E", "EU_N", set(), set()),
                 ("CN_E", "EU_N", {"panama"}, set()),
-                ("CN_E", "EU_N", {"south_africa"}, set())]},
+                ("CN_E", "EU_N", {"south_africa", "malacca"}, set())]},
     {"title": "Shanghai → Rotterdam via Suez: three exits from Asia",
      "extent": (88, 132, -14, 34),
      "routes": [("CN_E", "EU_N", {"malacca"}, set()),
@@ -503,8 +537,10 @@ def plot_route_check(config: dict, regions: dict, points: dict, always: frozense
     """Draw the 4-panel route map and save it as outputs/figures/route_check.png."""
     plt.rcParams["font.family"] = ["Segoe UI", "DejaVu Sans"]
     pairs = {(o, d) for panel in MAP_PANELS for o, d, _, _ in panel["routes"]}
-    max_routes = config["routing"]["max_routes_per_pair"]
-    menus = {(o, d): candidate_routes(points[o], points[d], always, max_routes) for o, d in pairs}
+    routing = config["routing"]
+    menus = {(o, d): candidate_routes(points[o], points[d], always, routing["max_routes_per_pair"],
+                                      extra_restrictions(o, d, routing))
+             for o, d in pairs}
     chokepoints, lanes = load_chokepoints(config), lane_segments()
 
     # Two rows; in each row the panel widths follow the map windows' shapes,
@@ -552,8 +588,7 @@ def main() -> None:
         if "--checks-only" in sys.argv:
             return
         start = time.time()
-        table = build_all_routes(points, always, routing["max_routes_per_pair"],
-                                 routing["speed_knots"])
+        table = build_all_routes(points, always, routing)
         table.to_csv(out, index=False)
         print(f"\nWrote {len(table):,} routes to {out} in {time.time() - start:.0f} s "
               f"({len(_route_cache):,} distinct searoute calls)\n")

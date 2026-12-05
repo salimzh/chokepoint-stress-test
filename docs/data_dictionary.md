@@ -71,6 +71,31 @@ Note: despite its name, `capacity` is the estimated **cargo carried** (tonnes of
 - The server's row count (`daily_count.json`) equals the number of rows downloaded; the script stops if they differ.
 - Chokepoint names, from `chokepoint1` to `chokepoint28`: Suez Canal, Panama Canal, Bosporus Strait, Bab el-Mandeb Strait, Malacca Strait, Strait of Hormuz, Cape of Good Hope, Gibraltar Strait, Dover Strait, Oresund Strait, Taiwan Strait, Korea Strait, Tsugaru Strait, Luzon Strait, Lombok Strait, Ombai Strait, Bohai Strait, Torres Strait, Sunda Strait, Makassar Strait, Magellan Strait, Yucatan Channel, Windward Passage, Mona Passage, Balabac Strait, Bering Strait, Mindoro Strait, Kerch Strait.
 
+### 1.3 Ports — `PortWatch_ports_database` (used for the split weights, Phase 2.2)
+
+- Server: `https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/PortWatch_ports_database/FeatureServer/0`
+- Official description: https://www.arcgis.com/home/item.html?id=acc668d199d1472abaaf2467133d4ca4
+- Raw: `data/raw/portwatch/ports_layer.json`, `ports_count.json`, `ports_page_*.json`
+- Clean: `data/processed/ports.csv` — 2,071 ports, sorted by `ISO3`, `portid`; `ObjectId` dropped.
+- Fields: the same as the chokepoint list (§1.1), with `portid` = `port1`, `port2`, … The project uses only `portid`, `portname`, `ISO3`, `lat`, `lon`.
+
+### 1.4 Port volumes — `Daily_Ports_Data` (used for the split weights, Phase 2.2)
+
+- Server: `https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Ports_Data/FeatureServer/0` (one row per port and day; fields `import`, `export` in metric tons/day)
+- Official description: https://www.arcgis.com/home/item.html?id=83b1bbc7b3354c5fb1f40673bb8f852e
+- We do not download the daily rows. For each split country (`config.yaml` → `country_splits`) the **server** adds up one year (`portwatch.port_volume_year` = 2024, the BACI year) per port, with an ArcGIS statistics query (`outStatistics`, grouped by `portid, portname, ISO3`).
+- Raw: `data/raw/portwatch/port_volumes_2024_<ISO3>.json` (9 files)
+- Clean: `data/processed/port_volumes.csv`
+
+| Column | Unit | Meaning |
+|---|---|---|
+| `iso3`, `portid`, `portname` | | Port (joins to `ports.csv` on `portid`) |
+| `year` | | 2024 |
+| `import_t`, `export_t` | metric tons/year | Sum of the daily `import` / `export` estimates over the year |
+| `days` | days | Number of daily rows added up |
+
+**Observed:** 459 ports in the 9 split countries (ARE 15, CAN 44, CHN 117, FRA 32, IND 37, MEX 30, RUS 48, SAU 18, USA 118); every port has all 366 days of 2024; 14 ports have zero tonnes in both directions (dropped from the weights).
+
 ---
 
 ## 2. CEPII BACI — bilateral trade
@@ -108,7 +133,7 @@ Rows with missing `q`: 364,215 = 3.24% of rows, 1.31% of value (imputed in Phase
 | `country_iso3` | ISO3 (no blanks; 238 rows). **This is the key we join on.** |
 
 Some `country_name` values are double-encoded in the raw file (e.g. `CÃ´te d'Ivoire`, `TÃ¼rkiye`). We never use names for joining, only `country_iso3`.
-BACI code 490 `S19` "Other Asia, nes" is Taiwan (no World Bank GDP).
+BACI code 490 `S19` "Other Asia, nes" is Taiwan (no World Bank GDP; its GDP comes from the IMF WEO, §3).
 
 ---
 
@@ -128,9 +153,13 @@ Raw API row fields used: `countryiso3code` (ISO3), `date` (year, text), `value` 
 | `gdp_year` | | Year of this country's value = its latest year with data (differs between countries) |
 | `gdp_usd` | current USD | GDP in `gdp_year` |
 | `stale` | True/False | True when `gdp_year < 2023` (`gdp.stale_before_year` in config). **Must be carried into every output that uses GDP.** |
+| `source` | | `World Bank WDI (NY.GDP.MKTP.CD)` or, for economies the World Bank does not cover, `IMF WEO October 2026 (NGDPD, code …)` |
 
-**Observed (data last updated by the World Bank 2026-11-11):** 217 economies after removing aggregates; 214 have a value.
-- `gdp_year` = 2025: 186 countries; 2024: 14 (incl. ARE, LBN, AFG); 2023: 4.
+**IMF World Economic Outlook (Taiwan only).** Human decision at Checkpoint 2: Taiwan (BACI `S19`) gets its GDP from the IMF WEO, October 2026 edition, indicator NGDPD (GDP, current prices, billions of US$; × 10⁹ in `gdp.csv`), IMF code `TWN`, year 2025.
+API: `https://www.imf.org/external/datamapper/api/v1/NGDPD/TWN`; raw: `data/raw/gdp/imf_weo_NGDPD_TWN.json`. Value: 920.6 billion USD (2025). Settings: `config.yaml` → `gdp.imf_weo`.
+
+**Observed (data last updated by the World Bank 2026-11-11):** 217 economies after removing aggregates; 214 have a World Bank value; with Taiwan, `gdp.csv` has 215 rows.
+- `gdp_year` = 2025: 187 countries (incl. Taiwan); 2024: 14 (incl. ARE, LBN, AFG); 2023: 4.
 - Stale (10): ASM (2022), CUB (2020), ERI (2011), GUM (2022), MAF (2021), MNP (2022), SSD (2015), SYR (2022), VIR (2022), YEM (2018).
 - No value in any year (3, not in `gdp.csv`): GIB Gibraltar, PRK North Korea, VGB British Virgin Islands.
 
@@ -148,19 +177,33 @@ One row per (country, region). Covers all 226 countries that trade in BACI 2024 
 |---|---|
 | `iso3` | BACI `country_iso3` |
 | `region` | Region code from `regions.yaml` |
-| `weight` | Share of the country's trade given to this region; weights of a country add up to 1. 1.0 for most countries; split countries (`config.yaml` → `country_splits`, all ASSUMPTION) have several rows |
+| `weight` | Share of the country's trade given to this region; weights of a country add up to 1. 1.0 for most countries. The 9 split countries (`config.yaml` → `country_splits`) have one row per region, with weight = share of the country's 2024 PortWatch port tonnes in that region (see `split_ports.csv`) |
 | `landlocked` | True if the country has no seaport of its own (region = gateway region) |
 | `note` | Gateway explanation, special case, or "split" (from `regions.yaml` → `landlocked`, `notes`) |
 
+### `data/processed/split_ports.csv` (Phase 2.2, made by `src/regions.py`)
+One row per port of a split country with non-zero 2024 tonnes (445 ports). It shows how each split weight was measured.
+
+| Column | Unit | Meaning |
+|---|---|---|
+| `iso3` … `days` | | As in `port_volumes.csv` (§1.4) |
+| `lat`, `lon` | degrees | Port location from `ports.csv` |
+| `volume_t` | metric tons/year | `import_t + export_t` |
+| `region` | | Candidate region (from `country_splits`) whose port is closest **by sea** (searoute distance, Northwest Passage closed) |
+| `sea_nm` | nautical miles | Sea distance to that region's port |
+| `sea_nm_to_candidates` | | Sea distances to every candidate region, for checking |
+
+Weight of (country, region) = Σ `volume_t` of the country's ports in the region / Σ `volume_t` of all its ports.
+
 ### `data/processed/routes.csv` (Phase 2.3, made by `src/routes.py`)
-Candidate sea routes for every ordered pair of the 28 regions (756 pairs, 2,232 routes). Made with searoute 1.6.2 (Northwest Passage always closed), see SPEC §2.3 for the restriction search.
+Candidate sea routes for every ordered pair of the 28 regions (756 pairs, 2,266 routes, 1–6 per pair). Made with searoute 1.6.2 (Northwest Passage always closed), see SPEC §2.3 for the restriction search. Asia–Europe pairs also get the Cape of Good Hope route through Malacca (`config.yaml` → `routing.cape_via_malacca`); all 70 Asia–Europe pairs have one.
 
 | Column | Unit | Meaning |
 |---|---|---|
 | `o`, `d` | | Origin and destination region codes |
 | `route_id` | | 0, 1, 2, … in order of length; `route_id` 0 is the shortest route of the pair |
 | `length_nm` | nautical miles | Route length (searoute, `units="naut"`) |
-| `passages` | | searoute passage names crossed, sorted alphabetically, `;`-separated; empty = no passage. Names: `babalmandab, bosporus, chili, dardanelles, gibraltar, malacca, ormuz, panama, south_africa, sunda` (also possible in searoute but never used here: `bering, don-volga, northwest`). Mapping to PortWatch ids: `config.yaml` → `chokepoints.passage_to_portwatch` |
+| `passages` | | searoute passage names crossed, sorted alphabetically, `;`-separated; empty = no passage. Names: `babalmandab, bosporus, chili, dardanelles, gibraltar, malacca, ormuz, panama, south_africa, sunda` (also possible in searoute but never used here: `bering, don-volga, northwest`). Mapping to PortWatch ids: `config.yaml` → `chokepoints.passage_to_portwatch`. `chili` (Strait of Magellan and Cape Horn) is mapped to PortWatch Magellan Strait (`chokepoint21`) for reporting only; it has no capacity in the model, nor does `dardanelles` |
 | `sail_days` | days | `length_nm / (speed_knots × 24)`, speed from `config.yaml` → `routing.speed_knots` |
 
 Region port CARIB (Colón) was moved from SPEC's 9.36 N, 79.90 W to 9.50 N, 79.95 W: the original point snapped to a network node inside the Panama Canal (see `regions.yaml`).

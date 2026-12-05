@@ -5,8 +5,8 @@ AGO,WAF,1.0,False,
 AIA,CARIB,1.0,False,
 ALB,MED_E,1.0,False,
 AND,MED_W,1.0,True,Landlocked. Gateway: Barcelona (Spain) -> MED_W.
-ARE,GULF,0.5,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
-ARE,OMAN,0.5,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
+ARE,GULF,0.8205692226808119,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
+ARE,OMAN,0.17943077731918813,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
 ARG,SA_E,1.0,False,
 ARM,BLACK,1.0,True,Landlocked. Gateway: Poti/Batumi (Georgia) -> BLACK.
 ASM,OCE,1.0,False,
@@ -36,14 +36,14 @@ BRN,SEA,1.0,False,
 BTN,IN_E,1.0,True,Landlocked. Gateway: Kolkata (India) -> IN_E.
 BWA,ZA,1.0,True,Landlocked. Gateway: Durban (South Africa) -> ZA.
 CAF,WAF,1.0,True,Landlocked. Gateway: Douala (Cameroon) -> WAF.
-CAN,US_E,0.5,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
-CAN,US_W,0.5,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
+CAN,US_E,0.5749180339270532,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
+CAN,US_W,0.4250819660729468,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
 CCK,ID,1.0,False,
 CHE,EU_N,1.0,True,Landlocked. Gateway: Rotterdam/Antwerp via the Rhine -> EU_N.
 CHL,SA_W,1.0,False,
-CHN,CN_E,0.3333333333333333,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
-CHN,CN_N,0.3333333333333333,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
-CHN,CN_S,0.3333333333333333,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
+CHN,CN_E,0.4060220867457223,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
+CHN,CN_N,0.42137633619380616,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
+CHN,CN_S,0.17260157706047152,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
 CIV,WAF,1.0,False,
 CMR,WAF,1.0,False,
 COD,WAF,1.0,False,
@@ -74,8 +74,8 @@ ETH,EAF,1.0,True,Landlocked. Gateway: Djibouti -> EAF.
 FIN,BALTIC,1.0,False,
 FJI,OCE,1.0,False,
 FLK,SA_E,1.0,False,
-FRA,EU_N,0.5,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
-FRA,MED_W,0.5,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
+FRA,EU_N,0.7382658303862355,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
+FRA,MED_W,0.26173416961376444,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
 FSM,OCE,1.0,False,
 GAB,WAF,1.0,False,
 GBR,EU_N,1.0,False,
@@ -98,8 +98,8 @@ HRV,MED_E,1.0,False,
 HTI,CARIB,1.0,False,
 HUN,EU_N,1.0,True,Landlocked. Gateway: Hamburg -> EU_N. Koper and the Danube are also used.
 IDN,ID,1.0,False,
-IND,IN_E,0.5,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
-IND,IN_W,0.5,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
+IND,IN_E,0.4492673538377603,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
+IND,IN_W,0.5507326461622397,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
 IOT,IN_E,1.0,False,
 IRL,EU_N,1.0,False,
 IRN,GULF,1.0,False,
@@ -133,8 +133,8 @@ MAR,MED_W,1.0,False,"Tanger Med (on the strait) and Atlantic ports (Casablanca, 
 MDA,BLACK,1.0,True,Landlocked (only a Danube river port). Gateway: Odesa/Constanta -> BLACK.
 MDG,EAF,1.0,False,
 MDV,IN_W,1.0,False,
-MEX,MX_W,0.5,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
-MEX,US_G,0.5,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
+MEX,MX_W,0.5973468392715192,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
+MEX,US_G,0.40265316072848073,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
 MHL,OCE,1.0,False,
 MKD,MED_E,1.0,True,Landlocked. Gateway: Thessaloniki (Greece) -> MED_E.
 MLI,WAF,1.0,True,Landlocked. Gateway: Dakar/Abidjan -> WAF.
@@ -177,13 +177,13 @@ PSE,MED_E,1.0,True,"No operating seaport. Gateway: Israeli ports (Ashdod, Haifa)
 PYF,OCE,1.0,False,
 QAT,GULF,1.0,False,
 ROU,BLACK,1.0,False,
-RUS,BALTIC,0.3333333333333333,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
-RUS,BLACK,0.3333333333333333,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
-RUS,KR,0.3333333333333333,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
+RUS,BALTIC,0.5519785609331413,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
+RUS,BLACK,0.24704790364149884,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
+RUS,KR,0.20097353542535976,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
 RWA,EAF,1.0,True,Landlocked. Gateway: Mombasa/Dar es Salaam -> EAF.
 S19,CN_S,1.0,False,"BACI 'Other Asia, nes' = Taiwan. Main port Kaohsiung -> CN_S. Not in World Bank GDP."
-SAU,GULF,0.5,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
-SAU,REDSEA,0.5,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
+SAU,GULF,0.6061273868591196,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
+SAU,REDSEA,0.3938726131408804,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
 SDN,REDSEA,1.0,False,
 SEN,WAF,1.0,False,
 SGP,SEA,1.0,False,
@@ -222,9 +222,9 @@ TZA,EAF,1.0,False,
 UGA,EAF,1.0,True,Landlocked. Gateway: Mombasa (Kenya) -> EAF.
 UKR,BLACK,1.0,False,
 URY,SA_E,1.0,False,
-USA,US_E,0.3333333333333333,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
-USA,US_G,0.3333333333333333,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
-USA,US_W,0.3333333333333333,False,Split over several coasts; weights are an ASSUMPTION (config.yaml country_splits).
+USA,US_E,0.27220820153905456,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
+USA,US_G,0.48074754356104327,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
+USA,US_W,0.24704425489990217,False,Split over several coasts; weight = share of the country's 2024 port tonnes (IMF PortWatch) in this region (see split_ports.csv).
 UZB,BLACK,1.0,True,Doubly landlocked. Gateway unclear (overland to Russia/China; Bandar Abbas); BLACK chosen.
 VCT,CARIB,1.0,False,
 VEN,CARIB,1.0,False,

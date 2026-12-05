@@ -129,6 +129,38 @@ def download_all_pages(name: str, query_url: str, raw_dir: Path,
     return rows
 
 
+def volume_params(year: int, iso3: str) -> dict:
+    """
+    Ask the SERVER to add up one year of daily port data, per port
+    (a "statistics" query), instead of downloading every daily row:
+        import_t(port) = sum over the days of the year of `import`   [tonnes]
+        export_t(port) = sum over the days of the year of `export`   [tonnes]
+        days(port)     = number of daily rows that were added up
+    """
+    stats = [{"statisticType": "sum", "onStatisticField": field,
+              "outStatisticFieldName": f"{field}_t"} for field in ("import", "export")]
+    stats.append({"statisticType": "count", "onStatisticField": "ObjectId",
+                  "outStatisticFieldName": "days"})
+    return {"where": f"year={year} AND ISO3='{iso3}'", "outStatistics": json.dumps(stats),
+            "groupByFieldsForStatistics": "portid,portname,ISO3", "f": "json"}
+
+
+def download_port_volumes(countries: list, year: int, url: str, raw_dir: Path,
+                          http: dict) -> pd.DataFrame:
+    """Yearly import and export tonnes of every port of the given countries."""
+    rows = []
+    for iso3 in countries:
+        path = raw_dir / f"port_volumes_{year}_{iso3}.json"
+        answer = cached_json(path, url, volume_params(year, iso3), http)
+        if answer.get("exceededTransferLimit"):
+            raise RuntimeError(f"{iso3}: too many ports for one statistics answer")
+        rows.extend(feature["attributes"] for feature in answer["features"])
+    table = pd.DataFrame(rows).rename(columns={"ISO3": "iso3"})
+    table["year"] = year
+    return (table[["iso3", "portid", "portname", "year", "import_t", "export_t", "days"]]
+            .sort_values(["iso3", "portid"]).reset_index(drop=True))
+
+
 # ---------------------------------------------------------------------------
 # Cleaning
 # ---------------------------------------------------------------------------
@@ -210,7 +242,8 @@ def main() -> None:
     raw_dir.mkdir(parents=True, exist_ok=True)
     processed_dir.mkdir(parents=True, exist_ok=True)
 
-    tables = {"chokepoints": pw["chokepoints_query_url"], "daily": pw["daily_query_url"]}
+    tables = {"chokepoints": pw["chokepoints_query_url"], "daily": pw["daily_query_url"],
+              "ports": pw["ports_query_url"]}
     rows, fields = {}, {}
     for name, url in tables.items():
         meta = download_layer_metadata(name, url, raw_dir, http)
@@ -226,7 +259,19 @@ def main() -> None:
     daily.to_csv(processed_dir / "chokepoints_daily.csv", index=False, date_format="%Y-%m-%d")
     points.to_csv(processed_dir / "chokepoints.csv", index=False)
 
+    # Ports: locations (all ports) and yearly volumes (countries split over coasts)
+    ports = pd.DataFrame(rows["ports"]).drop(columns=["ObjectId"]).sort_values(["ISO3", "portid"])
+    ports.to_csv(processed_dir / "ports.csv", index=False)
+    volumes = download_port_volumes(list(config["country_splits"]), pw["port_volume_year"],
+                                    pw["daily_ports_query_url"], raw_dir, http)
+    volumes.to_csv(processed_dir / "port_volumes.csv", index=False)
+
     print_checkpoint(daily, points, fields["daily"], fields["chokepoints"])
+    print(f"\nPorts database: {len(ports):,} ports; fields: {', '.join(fields['ports'])}")
+    print(f"Port volumes {pw['port_volume_year']} (split countries): {len(volumes)} ports, "
+          f"days per port {volumes['days'].min()}-{volumes['days'].max()}")
+    print((volumes.groupby("iso3")[["import_t", "export_t"]].sum() / 1e6).round(1)
+          .rename(columns=lambda c: c.replace("_t", " (Mt)")).to_string())
 
 
 if __name__ == "__main__":

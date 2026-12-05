@@ -14,8 +14,10 @@ What this script does
    Checkpoint 1, option b). Not every country has published the newest year,
    so the year can differ between countries; it is stored in `gdp_year`.
    A value older than `stale_before_year` is flagged  stale = True.
-4. Writes data/processed/gdp.csv with columns
-       iso3, country, gdp_year, gdp_usd, stale
+4. Adds economies the World Bank does not cover (Taiwan) from the IMF World
+   Economic Outlook (config.yaml -> gdp.imf_weo).
+5. Writes data/processed/gdp.csv with columns
+       iso3, country, gdp_year, gdp_usd, stale, source
 Raw answers are cached in data/raw/gdp/ (SPEC rule 6).
 
 Run from the project folder:   python src/download_gdp.py
@@ -111,6 +113,29 @@ def latest_value_per_country(all_years: pd.DataFrame) -> pd.DataFrame:
     return newest_first.drop_duplicates(subset="iso3", keep="first")
 
 
+def imf_weo_rows(weo: dict, raw_dir: Path, http: dict) -> pd.DataFrame:
+    """
+    GDP from the IMF World Economic Outlook for economies missing from the
+    World Bank. The IMF gives billions of US$, so  gdp_usd = value x 10^9.
+    The answer is cached in data/raw/gdp/ like every other download.
+    """
+    rows = []
+    for code, info in weo["countries"].items():
+        path = raw_dir / f"imf_weo_{weo['indicator']}_{info['imf']}.json"
+        if not path.exists():
+            # No custom User-Agent here: the IMF server answers 403 to ours
+            # (tested 2026-12-05) and accepts the requests library's default.
+            response = requests.get(weo["url"].format(code=info["imf"]),
+                                    timeout=http["timeout_seconds"])
+            response.raise_for_status()
+            path.write_text(response.text, encoding="utf-8")
+        series = json.loads(path.read_text(encoding="utf-8"))["values"][weo["indicator"]][info["imf"]]
+        rows.append({"iso3": code, "country": info["name"], "gdp_year": weo["year"],
+                     "gdp_usd": series[str(weo["year"])] * 1e9,
+                     "source": f"IMF {weo['edition']} ({weo['indicator']}, code {info['imf']})"})
+    return pd.DataFrame(rows)
+
+
 def add_stale_flag(gdp: pd.DataFrame, stale_before_year: int) -> pd.DataFrame:
     """stale = True when the value is older than `stale_before_year`."""
     return gdp.assign(stale=gdp["gdp_year"] < stale_before_year)
@@ -127,6 +152,9 @@ def print_checkpoint(result: pd.DataFrame, countries: pd.DataFrame,
     print("=" * 70)
     print(f"Economies in World Bank list (aggregates removed): {len(countries)}")
     print(f"Countries with a GDP value: {len(result)}")
+    for row in result[~result["source"].str.startswith("World Bank")].itertuples():
+        print(f"  from {row.source}: {row.iso3} {row.country} {row.gdp_year}: "
+              f"{row.gdp_usd / 1e9:,.1f} billion USD")
     print(f"Latest year overall: {result['gdp_year'].max()}")
     print(f"Countries by gdp_year: {result['gdp_year'].value_counts().sort_index().to_dict()}")
     stale = result[result["stale"]]
@@ -158,9 +186,11 @@ def main() -> None:
 
     countries = real_countries(country_rows)
     all_years = gdp_long(gdp_rows).merge(countries, on="iso3")  # inner join drops aggregates
-    latest = latest_value_per_country(all_years)
+    latest = latest_value_per_country(all_years).assign(
+        source=f"World Bank WDI ({gdp_cfg['indicator']})")
+    latest = pd.concat([latest, imf_weo_rows(gdp_cfg["imf_weo"], raw_dir, http)])
     result = (add_stale_flag(latest, gdp_cfg["stale_before_year"])
-              [["iso3", "country", "gdp_year", "gdp_usd", "stale"]]
+              [["iso3", "country", "gdp_year", "gdp_usd", "stale", "source"]]
               .sort_values("iso3").reset_index(drop=True))
     result.to_csv(processed_dir / "gdp.csv", index=False)
 

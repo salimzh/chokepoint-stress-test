@@ -37,6 +37,10 @@ portwatch:
   page_size: 1000          # source: SPEC.md §1.1 ("max 1000 records per request"; paginate with resultOffset)
   order_by_field: ObjectId # source: layer metadata (".../FeatureServer/0?f=json" → objectIdField = "ObjectId"); a fixed sort order makes paging stable
   data_as_of: "2026-11-29"  # source: last date in the PortWatch download of 2026-12-05 (data/raw/portwatch/). Human decision at Checkpoint 1: keep this snapshot, do NOT re-download
+  # Ports (added at Checkpoint 2, human decision: split weights from PortWatch port volumes).
+  ports_query_url: https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/PortWatch_ports_database/FeatureServer/0/query  # source: PortWatch ports database (2,071 ports: id, name, ISO3, lat, lon); item https://www.arcgis.com/home/item.html?id=acc668d199d1472abaaf2467133d4ca4
+  daily_ports_query_url: https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Ports_Data/FeatureServer/0/query  # source: PortWatch daily port data (import/export in metric tons per port and day); item https://www.arcgis.com/home/item.html?id=83b1bbc7b3354c5fb1f40673bb8f852e
+  port_volume_year: 2024   # source: same year as the BACI trade data (baci.year); per-port import + export tonnes are summed over this year by the server
 
 # -----------------------------------------------------------------------------
 # Phase 1.2 — CEPII BACI bilateral trade (HS6 product level)
@@ -58,28 +62,44 @@ gdp:
   last_year: 2026    # ASSUMPTION: current calendar year; the API has no values after the latest published year
   per_page: 20000    # source: World Bank API v2 docs (per_page parameter); large enough to get everything in one page
   stale_before_year: 2023  # source: human decision at Checkpoint 1 (2026-12-05): a GDP value with gdp_year < 2023 is flagged stale = True, and the flag must be carried into ALL outputs that use GDP
+  # Economies missing from the World Bank, taken from the IMF World Economic Outlook instead.
+  # source: human decision at Checkpoint 2 (Taiwan); IMF DataMapper API, indicator NGDPD
+  # "GDP, current prices, billions of US$", WEO October 2026 (https://www.imf.org/external/datamapper/NGDPD@WEO)
+  imf_weo:
+    url: https://www.imf.org/external/datamapper/api/v1/NGDPD/{code}  # source: IMF DataMapper API v1
+    indicator: NGDPD
+    edition: WEO October 2026   # source: api/v1/indicators -> NGDPD -> "source"
+    countries:                  # BACI code -> IMF code and name. source: BACI "Other Asia, nes" (S19) = Taiwan (IMF code TWN)
+      S19: {imf: TWN, name: Taiwan}
+    year: 2025                  # ASSUMPTION: the latest World Bank year, so all GDP values refer to the same year where possible (WEO values for 2025 may be IMF estimates)
 
 # -----------------------------------------------------------------------------
 # Phase 2.1 / 2.2 — regions and country -> region mapping
 # -----------------------------------------------------------------------------
 regions_file: regions.yaml   # source: SPEC.md §2 (maritime regions + representative ports + country lists)
 
-# Countries split over several coasts (SPEC.md §2.2). Numbers are RELATIVE
-# shares; the code divides by their sum so the weights always add up to 1.
-# ASSUMPTION (all weights): equal placeholder shares, chosen by the coding
-# agent, until the human provides sourced values. Which countries are split
-# is also an ASSUMPTION (USA, CAN, RUS, CHN are SPEC's examples; IND is implied
-# by the separate IN_W / IN_E regions).
+# Countries split over several coasts (SPEC.md §2.2).
+# Weight of region r for country c =
+#     (2024 import + export tonnes of c's ports assigned to r) / (same, all of c's ports)
+# source (weights): IMF PortWatch port volumes (portwatch.daily_ports_query_url, summed over
+#   portwatch.port_volume_year) and port locations (portwatch.ports_query_url); human decision at
+#   Checkpoint 2 (2026-12-05). The ports database itself holds only % shares, so the tonnes come
+#   from the daily port data.
+# Each port goes to the candidate region whose port is CLOSEST BY SEA (searoute distance), so a
+#   Gulf-of-Mexico port is not assigned to the Pacific across land. Port-level result:
+#   data/processed/split_ports.csv.
+# Which countries are split and their candidate regions: USA, CAN, RUS, CHN are SPEC's examples;
+#   IND, MEX, SAU, ARE, FRA accepted by the human at Checkpoint 2.
 country_splits:
-  USA: {US_E: 1, US_G: 1, US_W: 1}      # ASSUMPTION: Atlantic / Gulf of Mexico / Pacific coasts
-  CAN: {US_E: 1, US_W: 1}               # ASSUMPTION: Atlantic + St. Lawrence (Halifax, Montreal) / Pacific (Vancouver, Prince Rupert)
-  RUS: {BALTIC: 1, BLACK: 1, KR: 1}     # ASSUMPTION: Baltic (St Petersburg, Ust-Luga) / Black Sea (Novorossiysk) / Far East (Vladivostok, Nakhodka -> nearest region port Busan). Arctic ports not separated
-  CHN: {CN_N: 1, CN_E: 1, CN_S: 1}      # ASSUMPTION: Bohai + Shandong / Yangtze delta / Fujian + Guangdong + Guangxi
-  IND: {IN_W: 1, IN_E: 1}               # ASSUMPTION: Arabian Sea (Mundra, JNPT, Kandla) / Bay of Bengal (Paradip, Vizag, Chennai, Kolkata)
-  MEX: {US_G: 1, MX_W: 1}               # ASSUMPTION: Gulf of Mexico (Veracruz, Altamira, oil terminals -> Houston region) / Pacific (Manzanillo, Lazaro Cardenas)
-  SAU: {GULF: 1, REDSEA: 1}             # ASSUMPTION: Gulf (Ras Tanura, Dammam, Jubail) / Red Sea (Jeddah, Yanbu); matters for the Hormuz scenarios
-  ARE: {GULF: 1, OMAN: 1}               # ASSUMPTION: inside Hormuz (Jebel Ali, Abu Dhabi) / outside Hormuz (Fujairah, Khor Fakkan); matters for the Hormuz scenarios
-  FRA: {EU_N: 1, MED_W: 1}              # ASSUMPTION: Channel/Atlantic (Le Havre, Dunkirk, Nantes) / Mediterranean (Marseille-Fos); matters for Gibraltar
+  USA: [US_E, US_G, US_W]   # Atlantic / Gulf of Mexico / Pacific
+  CAN: [US_E, US_W]         # Atlantic + St. Lawrence + Great Lakes / Pacific
+  RUS: [BALTIC, BLACK, KR]  # Baltic + Arctic / Black Sea + Caspian / Far East (nearest region port: Busan)
+  CHN: [CN_N, CN_E, CN_S]   # Bohai + Shandong / Yangtze delta / Fujian + Guangdong + Guangxi
+  IND: [IN_W, IN_E]         # Arabian Sea / Bay of Bengal
+  MEX: [US_G, MX_W]         # Gulf of Mexico (-> Houston region) / Pacific
+  SAU: [GULF, REDSEA]       # inside Hormuz / Red Sea
+  ARE: [GULF, OMAN]         # inside Hormuz / outside Hormuz (Fujairah, Khor Fakkan)
+  FRA: [EU_N, MED_W]        # Channel + Atlantic / Mediterranean
 
 # -----------------------------------------------------------------------------
 # Phase 2.3 — candidate routes (searoute)
@@ -88,6 +108,15 @@ routing:
   speed_knots: 14                 # ASSUMPTION: SPEC.md §3.2 default; sail_days = length_nm / (speed_knots x 24 hours)
   always_restricted: [northwest]  # source: SPEC.md §2.3 step 1 (the Northwest Passage is never used)
   max_routes_per_pair: 8          # source: SPEC.md §2.3 step 4
+
+  # Extra candidate for Asia-Europe pairs (both directions): a Cape of Good Hope route that goes
+  # through Malacca. The depth-2 search only finds the Cape route via Sunda. Forbidding Suez,
+  # Sunda and Panama gives the Malacca + Cape route (tested: Shanghai -> Rotterdam 14,010 nm).
+  # source: human decision at Checkpoint 2 (2026-12-05).
+  cape_via_malacca:
+    asia: [CN_N, CN_E, CN_S, JP, KR, SEA, ID]     # ASSUMPTION: regions east of / around Malacca
+    europe: [EU_N, BALTIC, MED_W, MED_E, BLACK]   # ASSUMPTION: European regions
+    restrict: [suez, sunda, panama]               # source: test above
 
   # Route checks run BEFORE generating all routes (routes.py stops if one fails).
   # must_pass: passages the shortest route must cross; must_avoid: passages it must not cross.
@@ -105,10 +134,11 @@ routing:
 chokepoints:
   capacitated: [suez, babalmandab, ormuz, panama, malacca, gibraltar, bosporus]  # source: SPEC.md §2.3
   validation_only: [south_africa, sunda]  # source: SPEC.md §2.3 (no capacity in the LP; transits recorded for validation)
+  reporting_only: [chili]  # source: human decision at Checkpoint 2: uncapacitated, mapped to PortWatch only to report flows
   # searoute passage name -> PortWatch portid.
   # source: passage names from searoute 1.6.2 (searoute/classes/passages.py); portids and names from
-  # data/processed/chokepoints.csv. searoute also has passages chili, bering, dardanelles, don-volga,
-  # which are not mapped (not used by the model).
+  # data/processed/chokepoints.csv. searoute also has bering, dardanelles, don-volga: not mapped
+  # (dardanelles is uncapacitated and always crossed together with bosporus).
   passage_to_portwatch:
     suez: chokepoint1          # Suez Canal
     panama: chokepoint2        # Panama Canal
@@ -119,3 +149,4 @@ chokepoints:
     south_africa: chokepoint7  # Cape of Good Hope
     gibraltar: chokepoint8     # Gibraltar Strait
     sunda: chokepoint19        # Sunda Strait
+    chili: chokepoint21        # Magellan Strait. Approximate: searoute 'chili' covers both the Magellan Strait and Cape Horn / Drake Passage. Reporting only

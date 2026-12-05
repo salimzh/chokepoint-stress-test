@@ -137,6 +137,7 @@ For each ordered region pair (o, d), o ≠ d:
 1. r0 = `searoute(o, d, restrictions=['northwest'], return_passages=True)`.
 2. For each passage p traversed by r0: route with restrictions `['northwest', p]`.
 3. Depth 2: for each route from step 2, also restrict one more of its passages.
+   - Added by human decision at Checkpoint 2: for Asia–Europe pairs (both directions) also add the route with restrictions `['northwest', 'suez', 'sunda', 'panama']` (Cape of Good Hope through Malacca), which the depth-2 search misses for some pairs. Region lists in `config.yaml → routing.cape_via_malacca`.
 4. Deduplicate by passage set; keep max 8 routes per pair.
 5. Store: `o, d, route_id, length_nm, passages (semicolon-separated), sail_days` (speed from config).
 
@@ -257,3 +258,6 @@ App runs locally; screenshot saved to `outputs/figures/app.png`.
 - `README.md`: question, method, data, how to run, limitations.
 - `docs/model.md`: full mathematical formulation in LaTeX, notation table, explanation of duality and value curves.
 - Limitations to list: aggregation to regions; fixed demand (no trade or price response); linear costs; no port congestion/queueing; route avoidance modeled as capacity caps; AIS data uncertainty; BACI tonnage imputation.
+  - Added by human decision at Checkpoint 2 (2026-12-05):
+    - **Panama and ship size:** the largest ships (Capesize bulk carriers, VLCC tankers, ultra-large container vessels) cannot use the Panama Canal. The model has one fleet, so it can send any cargo through Panama, including cargo that in reality moves on these ships.
+    - **Australia at Sydney:** all of Australia's trade is assigned to region AUS (port: Sydney), but most of its bulk exports (iron ore, LNG) leave from north-west Australia (Port Hedland, Dampier). Sea distances for Australian trade are therefore off (e.g. Sydney → Shanghai is longer than Port Hedland → Shanghai).
