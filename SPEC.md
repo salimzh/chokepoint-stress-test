@@ -405,8 +405,8 @@ The gateway rows stay in place while the scale factor s is fitted (§3.4), as th
 Scenarios S1–S5, then S6.1–S6.5 (the same five with the policy capacities). All changes are measured against S1.
 - Changed by human decision at the Checkpoint 4c review (2026-12-06):
   - **S5** = the observed 2026 caps, exactly as in validation B, stage 2 (Hormuz + Bab-el-Mandeb, 2026-07-20 to 2026-11-29): relative method and the ±20% rule, so the Bosporus is capped too. Plus the Russian rail restriction. The caps are computed from the S1 flows, also in the policy run.
-  - **S5-worst** = the full closure of Hormuz and Bab-el-Mandeb (capacity 0) plus the Russian rail restriction (the former S5).
-  - The policy runs are S6.1–S6.5 and S6.5-worst.
+  - **S5-full (Hormuz and Bab-el-Mandeb fully closed, Bosporus open)** = the full closure of Hormuz and Bab-el-Mandeb (capacity 0) plus the Russian rail restriction (the former S5). Called S5-worst until the Checkpoint 4d review, which renamed it because it is not the worst case for Central Asia (S5 also caps the Bosporus).
+  - The policy runs are S6.1–S6.5 and S6.5-full.
   - **BTC as insurance:** Kazakhstan ships oil through BTC although it costs more than CPC, to diversify its export routes. The BTC shadow price under the Bosporus closure (S2) is reported as the value of that insurance.
   - **Scale factor:** acceptable; recorded as a limitation (§8). One more sensitivity run: s = 1 for every pair with an INL_ node (the other pairs keep s).
 
@@ -430,7 +430,7 @@ The gateways are part of the main model (`model.baseline`), so all Phase 3–4 r
 6. **Iran row:** gw_ir = (3.5 + 1.5) × 1.5, so the Uzbek 1.5 Mt is added before the headroom.
 7. **Headroom sensitivity:** it also sets the Middle Corridor to its observed 4.12 Mt × headroom.
 8. **Restriction (S3):** a dry-bulk-only row on the Russian rail links, with capacity = 3% of gw_ru_rail.
-9. ~~S5 closes Hormuz and Bab-el-Mandeb completely~~: now S5-worst; S5 uses the observed 2026 caps (§4c.5).
+9. ~~S5 closes Hormuz and Bab-el-Mandeb completely~~: now S5-full (called S5-worst until the Checkpoint 4d review); S5 uses the observed 2026 caps (§4c.5).
 10. **Inland-to-inland pairs** (e.g. KAZ ↔ UZB) are dropped: they never reach the sea.
 11. **The Central Asia–China/Russia land rule** (§3.1).
 12. **Binding gateway of a country:** the gateway row with the largest (tonnes × shadow price) on its pairs' cheapest routes at shadow prices.
@@ -445,7 +445,7 @@ Stop and report (gateways doc §2.7): gateway flows (model vs observed), shadow 
 1. Index clipping with the `index_clipped` flag: approved (§4.3).
 2. Central Asia–China and Central Asia–Russia trade stays land trade: approved (§3.1).
 3. Lost-trade penalty for all pairs: revealed-preference floor (§3.2).
-4. S5 = observed 2026 caps; the full closure is kept as S5-worst (§4c.5).
+4. S5 = observed 2026 caps; the full closure is kept as S5-worst (§4c.5; renamed S5-full at the Checkpoint 4d review).
 5. Scale factor: limitation (§8) + one sensitivity run with s = 1 for the INL_ nodes (§4c.5).
 6. Holding cost on land legs (§4c.4). The other "done but not in SPEC" items of Checkpoint 4c are approved.
 7. BTC: diversification; BTC shadow price under the Bosporus closure = value of the insurance (§4c.5).
@@ -492,6 +492,41 @@ Crude oil only (HS 2709, demand column `crude`). Every other class keeps Model F
 
 ### ✅ Checkpoint 4d
 Stop and report: the baseline deviation from the BACI crude pattern; validations A and B, Model S vs Model F (Cape magnitude, sign of the Southeast Asian straits); closures, Model S vs Model F; the sensitivity runs. Begin with a short summary of what changed from the Checkpoint 4c review (items 1–7). Also list everything done that this SPEC does not list, and the open questions.
+
+### ✅ Checkpoint 4d review (human decision, 2026-12-06)
+1. **Baseline unserved: accepted.** The scaled run stays the main specification. It is reported as a result: Central Asian dry-bulk exports are gateway-capacity constrained at baseline (11.8 Mt unserved, of which Kazakh dry bulk 11.2 Mt), consistent with the 2026 reports of Russian rail bottlenecks. The result depends on the headroom assumption: with s = 1 for the INL_ nodes 2.39 Mt; with headroom ×2 0.02 Mt.
+2. **Model S:** first (c), then (b) (§4d.7, §4d.8). Re-run validations A and B and the closures for Model S. **Model F stays the main model; Model S is a robustness check.**
+3. **Southeast Asian straits:** recorded as a limitation (§8). The 2026 comparison is also reported against the Jan–Oct 2023 base. Two likely causes: re-sourcing of LNG and refined products (not modeled) and trade growth since 2019–23.
+4. **Atyrau–Samara = 0 with s = 1:** documented (§8). BACI 2024 Kazakh crude (65.1 Mt) is below the 2025 level (75.3 Mt through the three pipelines) and below CPC's capacity (72.5 Mt), so CPC alone is enough.
+5. **Borderline results:** reported as they are, with the `borderline` flag.
+6. **S5-worst renamed** "S5-full (Hormuz and Bab-el-Mandeb fully closed, Bosporus open)", because it is not the worst case for Central Asia (§4c.5).
+
+**After this the model is FROZEN: no new features or phases.** Then Phase 5 and Phase 6; stop at Checkpoint 5.
+
+### 4d.7 Sanctions on Russian seaborne crude (Checkpoint 4d review, step c)
+- Russia's crude exports get their own supply units ("BALTIC:RUS", "BLACK:RUS", "KR:RUS"). The countries that ban them get their own demand units ("<region>:ban"). Same tonnes as before: the units split each region's supply and demand by country.
+- Banning countries: EU27, United Kingdom, United States, Canada (`config.yaml → switching.sanctions`).
+- A banned unit pair has **no e-copy** (no new or expanded flow). Its b-copy (≤ the BACI 2024 tonnes) stays: BACI 2024 still records Russian crude to Hungary, Slovakia and the Czech Republic (Druzhba pipeline crude, exempt in the EU regulation) and small amounts to the Netherlands and Germany.
+- Legal sources and start dates:
+  - **EU:** Council Regulation (EU) 2022/879 of 3 June 2022 amending Regulation (EU) No 833/2014, OJ L 153, 3.6.2022, p. 53. Art. 3m(1): import ban on crude oil (CN 2709 00) originating in or exported from Russia. Art. 3m(3)(a): applies to crude from **5 December 2022**. Art. 3m(3)(d) and recital 16: crude delivered by pipeline is exempt. (page read)
+  - **UK:** The Russia (Sanctions) (EU Exit) (Amendment) (No. 16) Regulations 2022, SI 2022/1122, made 1 November 2022. Regulation 3 sets **5 December 2022** as the date of the prohibitions on Russian oil (reg. 46Z3 of SI 2019/855). (page read; the prohibition itself, reg. 46Z4: search summary only)
+  - **US:** Executive Order 14066 of **8 March 2022**, Sec. 1(a)(i): ban on imports of Russian crude oil. Published in the Federal Register on 10 March 2022. (page read on govinfo; the citation 87 FR 13625: search summary only)
+  - **Canada:** SOR/2022-52, registered and in force **10 March 2022**, s. 3.5(1) and Schedule 5, item 1 (HS 2709). Canada Gazette Part II, Vol. 156, No. 7, 30 March 2022. (page read)
+  - **Japan** is not included: no legal ban, only a 2022 commitment to phase out Russian oil "in principle", with Sakhalin-2 crude exempt (search summary only).
+
+### 4d.8 Calibrated pair-specific cost terms (Checkpoint 4d review, step b)
+- A term t_ij (USD per tonne, either sign) is added to every route of unit pair (i, j), on both the b-copy and the e-copy. δ still applies only to e (new or expanded flows).
+- The terms are the **smallest adjustments** (minimum Σ|t_ij|) that make the BACI 2024 crude pattern optimal in Model S at baseline: inverse optimization on the LP optimality conditions (complementary slackness), with the other classes and the capacity shadow prices fixed at the Model F baseline solution. Details in `docs/model.md` §3.
+- A margin ε = 0.01 USD/t (`ASSUMPTION`, tie-break) makes every unused option cost at least ε more, so the BACI pattern is the only optimal pattern.
+- The terms are fitted at baseline only (2024 data) and kept fixed in the scenarios, so validation B stays out-of-sample. In the sensitivity runs (δ × 0, δ × 2, supply +5%) they are re-fitted.
+
+### 4d.9 Implementation choices not written above (listed at Checkpoint 5 for approval)
+1. **Japan excluded** from the banning countries (no legal ban; §4d.7).
+2. **Margin** ε = 0.01 USD/t (§4d.8).
+3. **t counts as a real cost** (like δ), so it is part of the rerouting cost. The baseline total cost of Model S is therefore higher than Model F's (323.26 bn vs 320.35 bn).
+4. **Terms on new pairs** (no BACI tonnes) are allowed: they only need to be large enough that the new pair is not cheaper than the observed pattern.
+5. **Unweighted L1:** every unit pair has the same weight in Σ|t|, whatever its tonnes.
+6. **Effective cost of a pair** = its cheapest route with the Model F baseline shadow prices added (and Panama's share rule). Model S without the terms (with sanctions) is also reported, as "S0".
 
 ---
 
@@ -546,3 +581,11 @@ App runs locally; screenshot saved to `outputs/figures/app.png`.
     - **Scale factor:** s scales Central Asian demand too. Kazakh crude in the model is 82.1 Mt, against 75.3 Mt observed through the three pipelines in 2025 (65.1 Mt before scaling). Accepted as a limitation at the Checkpoint 4c review (2026-12-06); sensitivity run with s = 1 for the INL_ nodes (§4c.5).
     - **Transit cargo:** the observed Middle Corridor and Lianyungang volumes include transit cargo of other countries (e.g. China), which the model does not carry.
     - **Russian rail:** the model's Russian rail gateways reach only Russian seaports (Black Sea, Baltic). Observed Kazakh rail exports through Russia also go to third countries over land.
+  - Checkpoint 4d review (human decision, 2026-12-06):
+    - **Southeast Asian straits:** in validation B the model gives a fall in tonnes (−14.4% in stage 1, −16.7% in stage 2) where PortWatch observes a rise: +20.4% and +19.1% against the 2019–23 mean, still +3.8% and +2.6% against Jan–Oct 2023. Model S (supplier switching for crude) does not fix the sign. Two likely causes: (i) re-sourcing of LNG and refined products after the Gulf closures (not modeled: only crude oil can switch suppliers); (ii) trade growth since 2019–23 (demand is BACI 2024 and the reference the 2019–23 mean).
+    - **Baseline unserved trade:** at baseline 11.8 Mt cannot be served, almost all Kazakh dry bulk (11.2 of 23.3 Mt). Reported as a result (Central Asian dry-bulk exports are gateway-capacity constrained, consistent with the 2026 reports of Russian rail bottlenecks), but it depends on the headroom assumption: 2.39 Mt with s = 1 for the INL_ nodes, 0.02 Mt with headroom ×2, 21.6 Mt with headroom ×1.0.
+    - **Atyrau–Samara = 0 with s = 1:** BACI 2024 Kazakh crude (65.1 Mt) is below CPC's capacity (72.5 Mt) and below the 2025 observed total of the three pipelines (75.3 Mt), so without the scale factor CPC alone carries it.
+    - **Model S calibration:** (i) the terms make the 2024 pattern optimal but not unique when δ = 0 (b and e then cost the same; the δ × 0 run moves 1,411 Mt at baseline); (ii) the largest terms sit on tiny pairs with unusual values per tonne (e.g. −300 USD/t on a pair with almost no tonnes); (iii) the minimum-Σ|t| solution is not unique; (iv) Japan is not a banning country; (v) the terms are fitted with the Model F baseline shadow prices.
+    - **Borderline results** are reported as they are, with the `borderline` flag.
+  - Found by the coding agent at the Checkpoint 4d review (listed at Checkpoint 5):
+    - **Druzhba pipeline crude goes by sea in the model:** Russian crude to Hungary, Slovakia and the Czech Republic (11.5 Mt in BACI 2024, before scaling) is not land trade under the rules of §3.1 (no shared border, Russia not in continental Europe), so the model ships it by sea, in Model F and Model S alike.

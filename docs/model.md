@@ -98,33 +98,88 @@ Code: `route_costs()` in [src/model.py](../src/model.py), `land_days()` in [src/
 | Other rail legs | km / 261.2 km per day (TITR table: 21,937 km in 84 days; `ASSUMPTION`) |
 | Pipelines (CPC, Atyrau–Samara, BTC) | 0 (`ASSUMPTION`, as for the bypass pipelines) |
 
-## 3. Supplier switching for crude oil: Model S (Phase 4d)
+## 3. Supplier switching for crude oil: Model S (Phase 4d, Checkpoint 4d review)
 
-Code: [src/switching.py](../src/switching.py). Model F = the model of Phases 3–4c (fixed bilateral demand).
+Code: [src/switching.py](../src/switching.py). Model F = the model of Phases 3–4c (fixed bilateral demand) and is the **main model**. Model S is a **robustness check** (human decision at the Checkpoint 4d review).
 
-Notation (crude oil, HS 2709, scaled by s):
+### 3.1 Units
+
+Crude oil (HS 2709), scaled by $s$. Russia's crude exports get their own exporter units ("BALTIC:RUS", "BLACK:RUS", "KR:RUS"). The importer countries that ban Russian crude (EU27, United Kingdom, United States, Canada; SPEC §4d.7) get their own importer units ("EU_N:ban", ...). Every other unit is a whole region. Each region's supply and demand are split by country, so the tonnes stay the same.
 
 | Symbol | Meaning |
 |---|---|
-| S_i | baseline crude exports of exporter region i |
-| D_j | baseline crude imports of importer region j |
-| B_ij | baseline crude tonnes from i to j (BACI) |
-| b_ijr, e_ijr | tonnes from i to j on route r: baseline relationship / new or expanded |
-| u_j | unserved crude of importer j |
-| c_ijr | route cost per tonne (as in Model F) |
-| δ | switching premium per tonne (9.47 USD/t: 2024 mean of monthly \|Brent − Dubai\| × 7.33 bbl/t) |
-| P_j | penalty of importer j = tonne-weighted mean of the Model F penalties of j's baseline crude pairs |
+| $i$, $j$ | exporter unit, importer unit |
+| $r \in R_{ij}$ | the routes of the regions of $i$ and $j$ (sea routes, bypass pipelines, Central Asian gateways) |
+| $S_i$ | baseline crude exports of $i$ |
+| $D_j$ | baseline crude imports of $j$ |
+| $B_{ij}$ | baseline crude tonnes from $i$ to $j$ (BACI 2024) |
+| $b_{ijr}$, $e_{ijr}$ | tonnes from $i$ to $j$ on route $r$: baseline relationship / new or expanded |
+| $u_j$ | unserved crude of importer $j$ |
+| $c_r$ | route cost per tonne (as in Model F) |
+| $\delta$ | switching premium: 9.47 USD/t (2024 mean of the monthly $\lvert\text{Brent} - \text{Dubai}\rvert$ × 7.33 bbl/t) |
+| $t_{ij}$ | calibrated cost term of pair $(i, j)$, USD/t, either sign (§3.3) |
+| $P_j$ | penalty of $j$ = tonne-weighted mean of the Model F penalties of $j$'s baseline crude pairs |
+| $h$ | spare supply: 0 (sensitivity 0.05) |
+| $\sigma$ | Panama-eligible share of crude |
+| $\mathcal{N}$ | banned pairs: $i$ a Russian unit and $j$ a banning unit |
 
-The crude part of the LP:
+### 3.2 The crude part of the LP
 
-    minimise   Σ c_ijr b_ijr + Σ (c_ijr + δ) e_ijr + Σ P_j u_j     (+ the other classes, as in Model F)
-    subject to Σ_i Σ_r (b_ijr + e_ijr) + u_j = D_j              for every importer j
-               Σ_j Σ_r (b_ijr + e_ijr) ≤ S_i × (1 + headroom)    for every exporter i   (headroom 0; sensitivity 0.05)
-               Σ_r b_ijr ≤ B_ij                                   for every baseline pair (i, j)
-               Σ_{r through Panama} (b + e)_ijr ≤ share × Σ_r (b + e)_ijr   for every pair (i, j) with a Panama route
-               + every chokepoint, pipeline and gateway capacity row (all classes together)
+$$
+\min \; \sum_{i,j,r} (c_r + t_{ij})\, b_{ijr} \;+\; \sum_{(i,j) \notin \mathcal{N},\, r} (c_r + t_{ij} + \delta)\, e_{ijr} \;+\; \sum_j P_j\, u_j \quad (+ \text{the other classes, as in Model F})
+$$
 
-Pairs i → i are not allowed (no route; intra-region trade is not in the demand file).
+subject to
 
-The decomposition of §1 works with **importer units** instead of pairs: c_j = baseline real cost per tonne of j's crude imports (including δ on the e-flows), and x_j + u_j = D_j stays fixed, so (a) + (b) + (c) = Δ social cost still holds. δ counts as a real resource cost.
+$$
+\begin{aligned}
+&\textstyle\sum_i \sum_r (b_{ijr} + e_{ijr}) + u_j = D_j && \text{for every importer } j \quad [\lambda_j]\
+&\textstyle\sum_j \sum_r (b_{ijr} + e_{ijr}) \le S_i (1 + h) && \text{for every exporter } i \quad [-a_i]\
+&\textstyle\sum_r b_{ijr} \le B_{ij} && \text{for every baseline pair } (i, j) \quad [-m_{ij}]\
+&\textstyle\sum_{r \ni \text{Panama}} (b + e)_{ijr} \le \sigma \sum_r (b + e)_{ijr} && \text{for every pair with a Panama route}\
+&e_{ijr} = 0 && \text{for } (i, j) \in \mathcal{N} \text{ (the ban)}\
+&\text{every chokepoint, pipeline and gateway capacity row (all classes together)} && [\pi_\ell \ge 0]
+\end{aligned}
+$$
 
+The dual prices of the rows are in brackets. A banned pair keeps its b-copy ($\le B_{ij}$): BACI 2024 still records Russian crude to Hungary, Slovakia and the Czech Republic (Druzhba pipeline crude, which the EU regulation exempts) and small amounts to the Netherlands and Germany. Pairs $i \to i$ are not allowed (no route; intra-region trade is not in the demand file).
+
+The decomposition of §1 works with **importer units** instead of pairs: $c_j$ = baseline real cost per tonne of $j$'s crude imports (including $\delta$ and $t$), and $x_j + u_j = D_j$ stays fixed, so (a) + (b) + (c) = Δ social cost still holds. $\delta$ and $t$ count as real resource costs.
+
+### 3.3 Calibration of the pair terms $t_{ij}$ (inverse optimization)
+
+Without $t$, Model S does not reproduce the BACI pattern at baseline: some importers buy from a cheaper exporter than the one they really buy from ("S0" in the outputs moves 414.6 Mt, 18.8% of crude). $t_{ij}$ stands for costs the model does not see (term contracts, crude quality, refinery set-up, ownership).
+
+**Optimality conditions.** A feasible LP solution is optimal if there are dual prices with which no variable has a negative reduced cost and every used variable has a reduced cost of 0 (complementary slackness). The capacity prices $\pi_\ell$ are taken from the Model F baseline, which ships exactly the BACI tonnes. Let
+
+$$
+\hat c_r = c_r + \sum_{\ell \ni r} \pi_\ell, \qquad
+C_{ij} = \begin{cases} \sigma \min_{r \ni \text{Pan.}} \hat c_r + (1-\sigma) \min_{r \not\ni \text{Pan.}} \hat c_r & \text{if the Panama minimum is lower,}\ \min_{r \not\ni \text{Pan.}} \hat c_r & \text{otherwise.} \end{cases}
+$$
+
+$C_{ij}$ is the cost of one more tonne from $i$ to $j$ at the baseline prices. Reduced costs:
+
+$$
+\bar c(b_{ijr}) = \hat c_r + t_{ij} - \lambda_j + a_i + m_{ij}, \qquad
+\bar c(e_{ijr}) = \hat c_r + t_{ij} + \delta - \lambda_j + a_i, \qquad
+\bar c(u_j) = P_j - \lambda_j .
+$$
+
+**Inverse LP.** With a margin $\varepsilon$ = 0.01 USD/t (`ASSUMPTION`, `switching.calibration.margin_usd_per_t`), so that every unused option is strictly dearer and the BACI pattern is the only optimal pattern:
+
+$$
+\begin{aligned}
+\min_{t, \lambda, a, m} \;& \textstyle\sum_{ij} \lvert t_{ij} \rvert \
+\text{s.t. } & \lambda_j - a_i - t_{ij} - m_{ij} = C_{ij} && \text{if } B_{ij} > 0 \quad (b \text{ used: reduced cost } 0)\
+& \lambda_j - a_i - t_{ij} \le C_{ij} + \delta - \varepsilon && \text{if } B_{ij} = 0 \text{ and } (i,j) \notin \mathcal{N} \quad (e \text{ unused})\
+& 0 \le m_{ij} \le \max(\delta - \varepsilon, 0) && (e \text{ of a baseline pair unused})\
+& \lambda_j \le P_j - \varepsilon && (u_j = 0)\
+& a_i \ge 0; \;\; a_i = 0 \text{ if } h > 0 && (\text{the supply row binds only without spare supply})
+\end{aligned}
+$$
+
+$\lvert t \rvert$ is linearised as $t = t^+ - t^-$ with $t^\pm \ge 0$. A banned new pair has no e-copy, so it needs no condition. $\delta$ still applies only to new or expanded flows. The terms are fitted once at baseline (2024 data) and kept fixed in every scenario, so validation B stays out-of-sample; in the sensitivity runs ($\delta$ × 0, × 2, supply +5%) they are fitted again.
+
+**Results** (`outputs/tables/switching_calibration*.csv`): 274 of 1,123 unit pairs get a nonzero term (239 baseline pairs, 35 new pairs); $\sum \lvert t \rvert$ = 2,640 USD/t; the tonne-weighted mean $\lvert t \rvert$ on baseline pairs is 2.55 USD/t; 20.2% of baseline tonnes have $\lvert t \rvert$ > 5 USD/t. With the terms, Model S reproduces the BACI pattern exactly (0 Mt moved).
+
+**Caveats.** (i) With $\delta = 0$ the pattern is optimal but not unique ($b$ and $e$ then cost the same), and the solver returns another optimum. (ii) The minimum-$\sum\lvert t\rvert$ solution itself need not be unique. (iii) The largest terms sit on tiny pairs with unusual values per tonne. (iv) The prices $\pi$ come from Model F, not from a joint fit.

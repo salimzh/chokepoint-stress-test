@@ -2,7 +2,7 @@
 Tests of the LP (SPEC.md §3.5), run on the real project data in data/processed/.
 
 Tests 1-5 are SPEC §3.5; the others check SPEC §3.3 (tolls), §3.6 (ship size), §3.7 (friction)
-§3.8 (bypass pipelines) and Phase 4c (Central Asian gateways).
+§3.8 (bypass pipelines), Phase 4c (Central Asian gateways) and Phase 4d (Model S).
 
 Run from the project folder:   python -m pytest tests -v
 """
@@ -222,10 +222,11 @@ def test_penalty_floor_and_land_holding(baseline):
 
 def test_switching_model(baseline):
     """
-    Phase 4d (Model S): every crude importer is one demand unit with D_j = its baseline crude
-    imports; at the Model S baseline no exporter ships more than S_i, no b-copy more than B_ij,
-    and the e-copies cost exactly delta more than the b-copies of the same route. delta in
-    config.yaml agrees with the Pink Sheet file (data/processed/crude_spread_2024.csv).
+    Phase 4d (Model S): the demand units of a region add up to its baseline crude imports; at the
+    Model S baseline no supply unit ships more than S_i and no b-copy more than B_ij; the e-copies
+    cost exactly delta more than the b-copies of the same route; a banned pair (Russian supply unit ->
+    banning demand unit, Checkpoint 4d review) has no e-copy. delta in config.yaml agrees with the
+    Pink Sheet file (data/processed/crude_spread_2024.csv).
     """
     import switching
 
@@ -235,19 +236,40 @@ def test_switching_model(baseline):
     assert round(spread["abs_spread"].mean() * config["pipelines"]["barrels_per_tonne"], 2) == pytest.approx(delta)
     crude = switching.crude_pairs(network)
     network_s = switching.model_s(network, config, delta)
-    units = network_s.pairs[network_s.pairs["crude"].astype(bool)].set_index("d")
-    assert np.allclose(units["tonnes"], crude.groupby("d")["tonnes"].sum().reindex(units.index))
-    assert len(network_s.pairs) == len(network.pairs) - len(crude) + crude["d"].nunique()
+    units = network_s.pairs[network_s.pairs["crude"].astype(bool)]
+    by_region = units.groupby("d")["tonnes"].sum()
+    assert np.allclose(by_region, crude.groupby("d")["tonnes"].sum().reindex(by_region.index))
+    assert len(network_s.pairs) == len(network.pairs) - len(crude) + len(units)
     solution = model.solve(network_s, capacity)
     paths = network_s.paths.assign(x=solution.x)
     crude_paths = paths[paths["copy"] != ""]
-    supply = crude.groupby("o")["tonnes"].sum()
-    shipped = crude_paths.groupby("o")["x"].sum()
+    banned = crude_paths[crude_paths["exporter"].str.endswith(switching.RUSSIA)
+                         & crude_paths["importer"].str.endswith(switching.BAN)]
+    assert len(banned) > 0 and (banned["copy"] == "b").all()
+    supply = switching.unit_pairs(crude, config).groupby("exporter")["tonnes"].sum()
+    shipped = crude_paths.groupby("exporter")["x"].sum()
     assert (shipped <= supply.reindex(shipped.index) * (1 + 1e-6) + 1.0).all()
-    b = crude_paths[crude_paths["copy"] == "b"].groupby(["o", "d"]).agg(x=("x", "sum"), B=("B", "first"))
+    b = crude_paths[crude_paths["copy"] == "b"].groupby(["exporter", "importer"]).agg(x=("x", "sum"), B=("B", "first"))
     assert (b["x"] <= b["B"] * (1 + 1e-6) + 1.0).all()
-    key = ["o", "d", "route_id"]
+    key = ["exporter", "importer", "route_id"]
     both = crude_paths[crude_paths["copy"] == "b"].merge(crude_paths[crude_paths["copy"] == "e"], on=key,
                                                           suffixes=("_b", "_e"))
     assert len(both) > 0
     assert np.allclose(both["cost_e"] - both["cost_b"], delta)
+
+
+def test_switching_calibration(baseline):
+    """
+    Checkpoint 4d review, step b: with the pair terms t fitted by inverse optimisation, the Model S
+    baseline ships exactly the BACI bilateral crude pattern (no e-flow, no deviation).
+    """
+    import switching
+
+    config, network, capacity = baseline
+    base_f = model.solve(network, capacity)
+    _, terms, network_s, _, base_s = switching.calibrated(network, base_f, capacity, config,
+                                                         config["switching"]["delta_usd_per_t"])
+    table = switching.bilateral(network_s, base_s)
+    assert table["deviation_Mt"].abs().max() < 1e-3
+    assert table["e_Mt"].sum() < 1e-3
+    assert terms["t_usd_per_t"].notna().all()

@@ -15,12 +15,13 @@ baseline (model.baseline) and runs the scenarios of the gateways doc §2.5
     S5 combined 2026      Hormuz, Bab-el-Mandeb (and the Bosporus) capped at their observed 2026 levels,
                           exactly as in validation B, stage 2 (relative caps, +-20% rule)
                           + the Russian rail restriction
-    S5-worst              Hormuz + Bab-el-Mandeb closed + the Russian rail restriction
-    S6 policy             Middle Corridor 10 Mt and Kazakh BTC oil 7 Mt; S1 - S5-worst again
-                          (S6.1 - S6.5-worst)
+    S5-full               Hormuz and Bab-el-Mandeb fully closed, Bosporus open, + the Russian rail restriction
+                          (not the worst case for Central Asia: S5 caps the Bosporus too)
+    S6 policy             Middle Corridor 10 Mt and Kazakh BTC oil 7 Mt; S1 - S5-full again
+                          (S6.1 - S6.5-full)
 
 Every change is measured against S1 (current capacities). What the policy saves in a
-scenario = cost of S2..S5-worst - cost of S6.2..S6.5-worst.
+scenario = cost of S2..S5-full - cost of S6.2..S6.5-full.
 
 BTC as insurance: Kazakhstan ships some oil through BTC (Baku-Tbilisi-Ceyhan) although it
 costs more than CPC, to diversify its routes. The shadow price of the BTC row when the
@@ -100,13 +101,13 @@ def policy_capacity(capacity: pd.Series, config: dict) -> pd.Series:
 
 
 def run_scenarios(network: model.Network, capacity: pd.Series, config: dict) -> dict:
-    """Solve S1 - S5-worst and the policy runs S6.1 - S6.5-worst. Returns {label: solution}, in order."""
+    """Solve S1 - S5-full and the policy runs S6.1 - S6.5-full. Returns {label: solution}, in order."""
     base = model.solve(network, capacity)      # S1: the flows the S5 caps are computed from
     solutions = {}
     for policy in (False, True):
         start = policy_capacity(capacity, config) if policy else capacity
         for spec in config["central_asia"]["scenarios"]:
-            number = spec["id"][1:]            # "S5-worst" -> "5-worst"
+            number = spec["id"][1:]            # "S5-full" -> "5-full"
             label = f"S6.{number} policy + {spec['name']}" if policy else f"{spec['id']} {spec['name']}"
             solutions[label] = model.solve(network, scenario_capacity(start, spec, config, base))
     return solutions
@@ -476,7 +477,7 @@ def run_sensitivity(config: dict, friction: float, countries: pd.DataFrame, cent
 # Report
 # ---------------------------------------------------------------------------
 def short(label: str) -> str:
-    """S1, S2, ..., S5-worst, S6.5-worst: the id at the start of a scenario label."""
+    """S1, S2, ..., S5-full, S6.5-full: the id at the start of a scenario label."""
     return label.split(" ")[0]
 
 
@@ -491,7 +492,7 @@ def print_report(found: dict, validation: pd.DataFrame, calibration: dict, confi
                 "ca5_total_bn", "ca5_total_pct_gdp"]], 2)
     check = world[["scenario", "ir_bnd_Mt", "ir_bnd_outside_gulf_Mt", "routes_outside_gulf",
                    "routes_outside_gulf_not_crossing_hormuz"]]
-    show("Check (S4, S5-worst): Iranian gateway with Hormuz closed - tonnes to/from outside the Gulf must be 0:", check, 3)
+    show("Check (S4, S5, S5-full): Iranian gateway with Hormuz closed - tonnes to/from outside the Gulf must be 0:", check, 3)
     flows = found["labels"].rename(columns=short)
     show("Flows by gateway label (Mt/yr, both directions):", flows.rename_axis("label").reset_index(), 2)
     prices = found["rows"].pivot_table(index="row", columns="scenario", values="shadow_price_usd_per_t", sort=False)
@@ -556,7 +557,7 @@ def main() -> None:
         table = run_sensitivity(config, calibration["friction"], countries, found, calibration["s"], network, capacity)
         table.to_csv(TABLES / "ca_sensitivity.csv", index=False)
         written.append("ca_sensitivity.csv")
-        main_rows = table[table["scenario"].map(short).isin(["S1", "S2", "S5", "S5-worst", "S6.5"])]
+        main_rows = table[table["scenario"].map(short).isin(["S1", "S2", "S5", "S5-full", "S6.5"])]
         scenarios.show("Sensitivity - Central Asia cost (% of GDP) and Middle Corridor / BTC shadow prices:",
                        main_rows[["parameter", "setting", "scenario", "ca5_total_pct_gdp", "KAZ_pct_gdp",
                                   "UZB_pct_gdp", "KGZ_pct_gdp", "price_gw_titr", "price_gw_btc"]]

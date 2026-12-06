@@ -1,11 +1,20 @@
-# Results summary — Phase 4d (2026-12-06): supplier switching for crude oil, and Phases 3–4c re-run after the Checkpoint 4c review
+# Results summary — after the Checkpoint 4d review (2026-12-06); the model is frozen
 
 All money is in USD per year (2024 trade, BACI HS22 V202601). Tonnes are per year. Observed tonnes come from IMF PortWatch (data as of 2026-11-29). "2019–23" means the pre-crisis mean, 2019-01-01 to 2023-10-31; "Jan–Oct 2023" means 2023-01-01 to 2023-10-31. Tables are in `outputs/tables/` (columns: `docs/data_dictionary.md` §5–§7).
 
-Changes since the previous run (Phase 4c), decided at the Checkpoint 4c review:
+Decided at the Checkpoint 4d review (2026-12-06):
+- **Model F (fixed demand) is the main model.** Model S (supplier switching for crude oil) is a robustness check. Since the review it includes the ban on imports of Russian seaborne crude (EU, UK, US, Canada) and calibrated pair terms, so that its baseline reproduces the BACI 2024 crude pattern (Phase 4d section at the end).
+- **Baseline unserved trade is a result:** Central Asian dry-bulk exports are gateway-capacity constrained at baseline. The result depends on the headroom assumption (see "Baseline unserved trade" below).
+- **Southeast Asian straits** in validation B: a limitation; also compared with the Jan–Oct 2023 base (§4.2).
+- **Atyrau–Samara = 0 with s = 1:** documented in the Phase 4c sensitivity.
+- **Borderline results** are reported as they are, with the flag.
+- **S5-worst is renamed** "S5-full (Hormuz and Bab-el-Mandeb fully closed, Bosporus open)", because it is not the worst case for Central Asia.
+- Phases 3–4c were not re-run for the review except to rename S5-full: their numbers are unchanged.
+
+Changes of the previous run (Phase 4c → 4d), decided at the Checkpoint 4c review:
 - **Lost-trade penalty, all pairs: revealed-preference floor.** P = cost of the pair's cheapest route at baseline + 0.5 × value per tonne (before: 0.5 × value per tonne). A trade seen at baseline must be worth at least its delivery cost.
 - **Holding cost on the rail legs** of the Central Asian gateways: TITR transit days where there are any (17, 9 and 9 days), otherwise km / 261.2 km per day. No holding cost on pipelines.
-- **S5** (Phase 4c) now uses the observed 2026 caps of validation B, stage 2 (Hormuz −97.6%, Bab-el-Mandeb −66.5%, Bosporus −48.4%). The full closure is kept as **S5-worst**.
+- **S5** (Phase 4c) now uses the observed 2026 caps of validation B, stage 2 (Hormuz −97.6%, Bab-el-Mandeb −66.5%, Bosporus −48.4%). The full closure is kept as **S5-full** (called S5-worst until the Checkpoint 4d review).
 - **Sensitivity run with s = 1** for the trade of the inland nodes. BTC's shadow price with the Bosporus closed is reported as the value of the insurance that BTC gives Kazakhstan.
 - `provisional` = False for Central Asia and Armenia in `incidence.csv`. The clipping of the index and the Central Asia–China/Russia land rule are approved.
 - **New: Phase 4d**, supplier switching for crude oil (Model S), at the end of this file.
@@ -44,7 +53,8 @@ Still in force:
 - All 11.83 Mt is trade of the inland nodes: 11.80 Mt dry bulk and 0.02 Mt general cargo.
 - 11.18 Mt of it is Kazakh dry-bulk exports, out of 23.33 Mt (scaled). The largest pairs are to the western Mediterranean (5.11 and 2.90 Mt), the eastern Mediterranean (1.46 Mt) and India (0.69 + 0.59 Mt).
 - These tonnes are not shipped because every gateway they could use is full: Russian rail, the Middle Corridor, Lianyungang and Iran. The penalty floor does not change that.
-- Sensitivity runs:
+- **Result (Checkpoint 4d review):** Central Asian dry-bulk exports are gateway-capacity constrained at baseline, consistent with the 2026 reports of Russian rail bottlenecks. The scaled run stays the main specification.
+- The result depends on the headroom assumption. Sensitivity runs:
   - with s = 1 for the inland nodes' trade, 2.39 Mt stays unserved;
   - with gateway headroom ×2.0, 0.02 Mt;
   - with headroom ×1.0, 21.62 Mt.
@@ -113,6 +123,10 @@ Mean absolute error on the three compared rows:
 | Stage 2 | 36.7 pp | 24.2 pp | 36.6 pp | 24.1 pp |
 
 Signs are right on 2 of 3 rows in every case; the Southeast Asian straits row has the wrong sign.
+
+**Southeast Asian straits (limitation, Checkpoint 4d review).** Against the Jan–Oct 2023 base the observed rise is small (+3.8% in stage 1, +2.6% in stage 2), but the model still gives a fall (−14.4%, −16.7%). Model S (supplier switching for crude oil) does not fix the sign (−11.6%, −14.7%). Two likely causes:
+- re-sourcing of LNG and refined products after the Gulf closures: Asian importers may buy them from the Atlantic, through the straits; only crude oil can switch suppliers in the model;
+- trade growth since 2019–23: demand is BACI 2024, but the observed change is against the 2019–23 mean.
 
 | Stage, relative caps | Δ total cost | Lost trade | Unserved | of which energy | Lost-trade share |
 |---|---|---|---|---|---|
@@ -296,23 +310,23 @@ S5 caps (from the S1 flows): Hormuz 34.9 Mt (−97.6%), Bab-el-Mandeb 472.4 Mt (
 | S3 Russian rail restricted (dry bulk −97%) | 0.46 bn | 0.46 bn | 46% (borderline) | 0.23 bn | 0.042% |
 | S4 Hormuz closed | 578.84 bn | 579.93 bn | 100% | 0.27 bn | 0.049% |
 | S5 Hormuz, Bab-el-Mandeb (and Bosporus) at observed 2026 levels + Russian rail restricted | 482.12 bn | 487.12 bn | 97% | 1.18 bn | 0.217% |
-| S5-worst Hormuz + Bab-el-Mandeb closed + Russian rail restricted | 607.13 bn | 614.09 bn | 94% | 0.55 bn | 0.102% |
+| S5-full (Hormuz and Bab-el-Mandeb fully closed, Bosporus open) + Russian rail restricted | 607.13 bn | 614.09 bn | 94% | 0.55 bn | 0.102% |
 | S6.1 policy, no shock | −0.31 bn | −0.31 bn | — | −0.15 bn | −0.028% |
 | S6.2 policy + Bosporus closed | 164.45 bn | 165.49 bn | 98% | 5.19 bn | 0.955% |
 | S6.3 policy + Russian rail restricted | 0.16 bn | 0.16 bn | 0% (clipped) | 0.08 bn | 0.015% |
 | S6.4 policy + Hormuz closed | 578.43 bn | 579.52 bn | 100% | 0.06 bn | 0.012% |
 | S6.5 policy + S5 | 481.01 bn | 486.00 bn | 97% | 0.95 bn | 0.174% |
-| S6.5-worst policy + S5-worst | 606.68 bn | 613.64 bn | 94% | 0.33 bn | 0.061% |
+| S6.5-full policy + S5-full | 606.68 bn | 613.64 bn | 94% | 0.33 bn | 0.061% |
 
 - S3 is borderline (index 0.458).
 - S6.3 is clipped: net lost trade −0.18 bn, because the policy capacity lets trade through that was unserved at baseline.
 - S6.1: the policy capacities alone lower baseline unserved trade from 11.83 to 6.33 Mt.
 
-**Check (gateways doc §2.5, item 4):** with Hormuz closed or capped (S4, S5, S5-worst), the Iranian gateway carries 0 Mt to or from regions outside the Gulf, against 6.01 Mt at baseline. All 2,023 such routes cross Hormuz. Only trade with the Gulf region itself (2.79 Mt) still uses Bandar Abbas.
+**Check (gateways doc §2.5, item 4):** with Hormuz closed or capped (S4, S5, S5-full), the Iranian gateway carries 0 Mt to or from regions outside the Gulf, against 6.01 Mt at baseline. All 2,023 such routes cross Hormuz. Only trade with the Gulf region itself (2.79 Mt) still uses Bandar Abbas.
 
 ### Flows by gateway (Mt/yr, both directions)
 
-| Gateway | S1 | S2 | S3 | S4 | S5 | S5-worst | S6.1 | S6.2 | S6.3 | S6.4 | S6.5 | S6.5-worst |
+| Gateway | S1 | S2 | S3 | S4 | S5 | S5-full | S6.1 | S6.2 | S6.3 | S6.4 | S6.5 | S6.5-full |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | G_CPC | 72.50 | 8.15 | 72.50 | 72.50 | 62.42 | 72.50 | 72.50 | 8.15 | 72.50 | 72.50 | 57.62 | 72.50 |
 | G_RU_BALTIC (rail + Atyrau–Samara) | 17.37 | 41.64 | 13.41 | 13.81 | 37.83 | 13.23 | 17.29 | 41.48 | 13.41 | 17.43 | 34.53 | 13.39 |
@@ -326,7 +340,7 @@ S5 caps (from the S1 flows): Hormuz 34.9 Mt (−97.6%), Bab-el-Mandeb 472.4 Mt (
 
 ### Gateway shadow prices (USD per tonne of yearly capacity)
 
-| Row | S1 | S2 | S3 | S4 | S5 | S5-worst | S6.1 | S6.2 | S6.3 | S6.4 | S6.5 | S6.5-worst |
+| Row | S1 | S2 | S3 | S4 | S5 | S5-full | S6.1 | S6.2 | S6.3 | S6.4 | S6.5 | S6.5-full |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | gw_cpc | 4.05 | 0 | 4.05 | 4.05 | 0 | 4.05 | 4.05 | 0 | 4.05 | 4.05 | 0 | 4.05 |
 | gw_btc | 0 | 320.16 | 0 | 0 | 130.39 | 0 | 0 | 277.72 | 0 | 0 | 130.39 | 0 |
@@ -341,7 +355,7 @@ The Middle Corridor and Lianyungang bind in every scenario. With the penalty flo
 
 ### Central Asia's cost by country (% of GDP)
 
-| Country | S2 | S3 | S4 | S5 | S5-worst | S6.2 | S6.3 | S6.4 | S6.5 | S6.5-worst |
+| Country | S2 | S3 | S4 | S5 | S5-full | S6.2 | S6.3 | S6.4 | S6.5 | S6.5-full |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Kazakhstan | 1.938 | 0.057 | 0.040 | 0.184 | 0.092 | 1.620 | 0.012 | −0.006 | 0.168 | 0.058 |
 | Uzbekistan | 0.162 | −0.003 | 0.047 | 0.155 | 0.095 | 0.075 | −0.009 | 0.016 | 0.141 | 0.034 |
@@ -353,7 +367,7 @@ The Middle Corridor and Lianyungang bind in every scenario. With the penalty flo
 
 Split into rerouting and net lost trade (% of GDP):
 
-| Country | S2 rerouting | S2 net lost trade | S2 unserved (Mt) | S5 rerouting | S5 net lost trade | S5-worst rerouting | S5-worst net lost trade |
+| Country | S2 rerouting | S2 net lost trade | S2 unserved (Mt) | S5 rerouting | S5 net lost trade | S5-full rerouting | S5-full net lost trade |
 |---|---|---|---|---|---|---|---|
 | Kazakhstan | 0.537 | 1.401 | 50.6 | 0.110 | 0.074 | 0.021 | 0.071 |
 | Uzbekistan | 0.035 | 0.127 | 3.4 | 0.123 | 0.032 | 0.063 | 0.032 |
@@ -365,14 +379,14 @@ Split into rerouting and net lost trade (% of GDP):
 
 In USD:
 - The Bosporus closure costs Central Asia 6.33 bn, of which Kazakhstan 5.94 bn. With the policy capacities it costs 5.19 bn, so the policy saves 1.14 bn.
-- S5 costs Central Asia 1.18 bn (0.95 bn with the policy). S5-worst costs 0.55 bn (0.33 bn with the policy).
-- S5 costs Central Asia more than S5-worst. In S5 the Bosporus is capped at −48.4%, and Kazakh CPC oil falls from 72.5 to 62.4 Mt.
+- S5 costs Central Asia 1.18 bn (0.95 bn with the policy). S5-full costs 0.55 bn (0.33 bn with the policy).
+- S5 costs Central Asia more than S5-full, so S5-full is not the worst case for Central Asia. In S5 the Bosporus is capped at −48.4%, and Kazakh CPC oil falls from 72.5 to 62.4 Mt.
 
 ### Binding gateway per country
 
 The gateway row with the largest tonnes × shadow price on the country's cheapest routes ("none" = no gateway row binds):
 
-| Country | S1 | S2 | S3 | S4 | S5 | S5-worst | S6.1 | S6.2 | S6.3 | S6.4 | S6.5 | S6.5-worst |
+| Country | S1 | S2 | S3 | S4 | S5 | S5-full | S6.1 | S6.2 | S6.3 | S6.4 | S6.5 | S6.5-full |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Kazakhstan | Russian rail | Russian rail | CPC | Russian rail | Atyrau–Samara | Lianyungang | Russian rail | Atyrau–Samara | Middle Corridor | Russian rail | Atyrau–Samara | Middle Corridor |
 | Uzbekistan | Russian rail | Lianyungang | Iran | Russian rail | Middle Corridor | Middle Corridor | Middle Corridor | Russian rail | Iran | Middle Corridor | Middle Corridor | Middle Corridor |
@@ -399,115 +413,163 @@ Runs:
 | Central Asia cost, Bosporus closed (S2) | 1.17% of GDP | 0.76% (s = 1) to 1.31% (Atyrau–Samara ×0.7) | 0.76% |
 | Kazakhstan, S2 | 1.94% | 1.29% (s = 1) to 2.20% (Atyrau–Samara ×0.7) | 1.29% |
 | Central Asia, S5 | 0.217% | 0.177% (headroom ×1.0) to 0.237% (headroom ×1.5) | 0.20% |
-| Central Asia, S5-worst | 0.102% | 0.065% (headroom ×1.0) to 0.130% (headroom ×2.0) | 0.10% |
+| Central Asia, S5-full | 0.102% | 0.065% (headroom ×1.0) to 0.130% (headroom ×2.0) | 0.10% |
 | Middle Corridor shadow price, S1 | 70.53 USD/t | 4.14 (headroom ×2.0) to 109.43 (headroom ×1.0) | 39.61 |
 | Middle Corridor shadow price, S2 | 155.78 USD/t | 70.18 (headroom ×2.0) to 173.80 (pipeline tariff; Ust-Luga handling) | 98.84 |
 | BTC shadow price, S2 (insurance value) | 320.16 USD/t | 234.56 (headroom ×2.0) to 321.31 (circuity 1.1) | 263.22 |
 | Central Asia, S6.2 (policy + Bosporus) | 0.95% | 0.61% (s = 1) to 1.10% (Atyrau–Samara ×0.7) | 0.61% |
+
+**Atyrau–Samara carries 0 Mt in the run with s = 1** (Checkpoint 4d review, item 4). Without the scale factor, BACI 2024 Kazakh crude is 65.05 Mt. That is below the observed 2025 total of the three pipelines (75.26 Mt) and below CPC's capacity (72.5 Mt), so CPC alone carries it. In the scaled main run Kazakh crude is 82.1 Mt, and Atyrau–Samara carries 9.56 Mt.
 | World unserved trade at S1 | 11.83 Mt | 0.02 (headroom ×2.0) to 21.62 (headroom ×1.0) | 2.39 |
 
-## Phase 4d — Supplier switching for crude oil (Model S)
+## Phase 4d — Supplier switching for crude oil (Model S, robustness check)
 
-Model S lets every crude importer region buy from any exporter region, on the existing routes. Each exporter sells at most its baseline exports. Tonnes up to the baseline bilateral volume pay nothing extra; new or expanded relationships pay δ = 9.47 USD/t:
+**Model F (fixed demand) is the main model; Model S is a robustness check** (Checkpoint 4d review).
+
+Model S lets every crude importer buy from any exporter, on the existing routes. Each exporter sells at most its baseline exports. Tonnes up to the baseline bilateral volume pay nothing extra; new or expanded relationships pay δ = 9.47 USD/t:
 - δ = the mean of the 12 monthly |Brent − Dubai| spreads of 2024, 1.292 USD/bbl, × 7.33 bbl/t;
 - source: World Bank Pink Sheet, updated 2 December 2026;
 - for comparison, |annual mean Brent − annual mean Dubai| = 1.042 USD/bbl = 7.64 USD/t.
 
-Model F = the fixed-demand model above. Both models use s = 1.2615 and f = 2.88 USD/t.
+Added at the Checkpoint 4d review:
+- **(c) Ban on imports of Russian seaborne crude.** EU27, United Kingdom, United States and Canada may not start or expand buying Russian crude (no e-copy). Legal sources and start dates:
+  - EU: Council Regulation (EU) 2022/879 of 3 June 2022, Art. 3m, from 5 December 2022 (pipeline crude exempt);
+  - UK: SI 2022/1122, from 5 December 2022;
+  - US: Executive Order 14066 of 8 March 2022;
+  - Canada: SOR/2022-52, in force 10 March 2022.
+  - Japan is not included (no legal ban).
+  - What BACI 2024 still records stays possible (b-copy ≤ BACI): 16.03 Mt scaled, mostly Druzhba pipeline crude to Hungary, Slovakia and the Czech Republic.
+- **(b) Calibrated pair terms** t_ij: the smallest adjustments (minimum Σ|t|) that make the BACI 2024 crude pattern optimal at baseline (inverse optimization; docs/model.md §3.3). δ still applies only to new or expanded flows. The terms are fitted at baseline and kept fixed in every scenario.
 
-Size: crude oil 2,207.3 Mt (scaled) in 477 pairs, 30 exporter and 31 importer regions. Model S has 896 exporter–importer pairs with routes and 11,052 crude paths.
+Below, **S0** = Model S with the ban but without the terms, and **S** = with both. Model F = the fixed-demand model above. All models use s = 1.2615 and f = 2.88 USD/t.
+
+Size: crude oil 2,207.3 Mt (scaled). 32 exporter units (Russia's crude split off) and 37 importer units (banning countries split off); 461 baseline unit pairs, 1,123 unit pairs with routes, 12,865 crude paths.
 
 ### Baseline check: Model S vs the BACI bilateral crude pattern
 
-| Run | Crude that changes supplier at baseline | Share of all crude | Pairs changed | New pairs used | Baseline cost (Model F: 320.35 bn) |
-|---|---|---|---|---|---|
-| δ = 9.47 (central) | 462.8 Mt | 21.0% | 186 of 432 | 10 | 316.61 bn |
-| δ × 0 | 1,378.6 Mt | 62.5% | 345 | 11 | 310.48 bn |
-| δ × 2 = 18.94 | 160.1 Mt | 7.3% | 92 | 5 | 319.66 bn |
-| supply +5% | 544.6 Mt | 24.7% | 204 | 9 | 315.52 bn |
+| Run | Crude that changes supplier at baseline | Share | Largest pair deviation | Pairs changed | New pairs used | Banned pairs used | Baseline cost (Model F: 320.35 bn) |
+|---|---|---|---|---|---|---|---|
+| S0 (ban, no terms) | 414.6 Mt | 18.8% | 38.67 Mt | 206 of 461 | 13 | 13.0 Mt | 317.10 bn |
+| **S (ban + terms)** | **0 Mt** | 0% | 0 Mt | 0 | 0 | 16.03 Mt (= BACI) | 323.26 bn |
 
-**The baseline does not reproduce the BACI pattern:** with δ = 9.47 USD/t, 21% of crude tonnes change supplier, and the baseline cost is 3.74 bn lower than Model F's. The largest changes (Mt/yr):
+With the terms, Model S reproduces the BACI pattern exactly. Its baseline cost is 2.91 bn above Model F's, because the terms count as a real cost.
 
-| Exporter → importer | BACI | Model S | Change |
+Largest changes in S0 (Mt/yr; banning units marked ":ban"):
+
+| Exporter → importer | BACI | S0 | Change |
 |---|---|---|---|
-| BALTIC → EU_N | 8.83 | 73.76 | +64.94 |
-| GULF → IN_W | 75.60 | 136.39 | +60.79 |
-| GULF → IN_E | 59.29 | 105.91 | +46.62 |
-| US_G → US_E | 0.02 | 40.58 | +40.56 |
-| BALTIC → IN_W | 34.59 | 0 | −34.59 |
-| BALTIC → IN_E | 29.30 | 0 | −29.30 |
-| US_W → KR | 4.60 | 32.96 | +28.36 |
-| GULF → EU_N | 25.21 | 0 | −25.21 |
+| GULF → IN_W | 75.60 | 114.27 | +38.67 |
+| US_G → US_E:ban | 0.02 | 33.29 | +33.27 |
+| US_W → KR | 4.60 | 33.36 | +28.76 |
+| GULF → SEA | 80.65 | 107.69 | +27.04 |
+| GULF → EU_N:ban | 25.21 | 0 | −25.21 |
+| US_E → EU_N:ban | 20.41 | 45.37 | +24.97 |
+| CARIB → US_G:ban | 12.21 | 36.84 | +24.63 |
+| GULF → IN_E | 59.29 | 83.10 | +23.81 |
+| US_G → EU_N:ban | 62.88 | 85.48 | +22.61 |
 | US_G → KR | 19.18 | 0 | −19.18 |
-| SA_W → US_W | 2.46 | 21.52 | +19.07 |
 
-At the Model S baseline (`switching_baseline_flows.csv`):
-- the bypass pipelines carry almost nothing: East-West + Abu Dhabi 96.0 → 0 Mt, SUMED 119.6 → 4.6 Mt;
-- Hormuz carries 6.5% more and Gibraltar 9.6% less;
-- unserved crude is 0.001 Mt.
+Before the ban, the largest change was Russian Baltic crude into northern Europe (+64.9 Mt); the ban removes it.
+
+Baseline flows (`switching_baseline_flows.csv`): Model S gives exactly Model F's flows. S0 moves crude away from the bypass pipelines (East-West + Abu Dhabi 96.0 → 3.1 Mt, SUMED 119.6 → 17.1 Mt) and sends 6.3% more through Hormuz.
+
+**Fitted terms** (`switching_calibration.csv`, `switching_calibration_summary.csv`; USD per tonne):
+
+| Measure | Value |
+|---|---|
+| Unit pairs with routes | 1,123 |
+| Nonzero terms (\|t\| > 0.005) | 274: 239 on baseline pairs, 35 on new pairs |
+| Baseline tonnes on pairs with a nonzero term | 1,102.9 Mt (50% of crude) |
+| Σ\|t\| | 2,640 |
+| Tonne-weighted mean \|t\|, baseline pairs | 2.55 |
+| Nonzero terms: 10th percentile / median / 90th percentile | −15.2 / −0.59 / +7.0 |
+| Minimum / maximum | −300.18 (SEA → EAF, less than 1 t at baseline) / +22.03 (US_W → MX_W) |
+| Pairs with at least 1 Mt: number, largest \|t\| | 185; 18.71 (US_G → CARIB) |
+| Share of baseline tonnes with \|t\| > 5 | 20.2% |
+
+Baseline tonnes by size of the term: \|t\| = 0 on 1,104.4 Mt (222 pairs); 0–1: 88.4 Mt (29); 1–5: 568.1 Mt (93); 5–10: 334.3 Mt (51); above 10: 112.0 Mt (66).
+
+Largest terms on pairs with at least 1 Mt:
+
+| Exporter → importer | BACI (Mt) | Effective cost C (USD/t) | t (USD/t) |
+|---|---|---|---|
+| US_G → CARIB | 3.78 | 3.59 | +18.71 |
+| KR:RUS → EU_N:ban (banned) | 3.04 | 28.41 | −15.68 |
+| US_E → CARIB | 1.10 | 4.72 | +15.29 |
+| SA_W → US_W:ban | 2.46 | 9.38 | +14.32 |
+| BALTIC:RUS → EU_N:ban (banned) | 8.83 | 2.09 | +13.24 |
+| CARIB → US_G:ban | 12.21 | 3.54 | +13.22 |
+| CARIB → US_E:ban | 17.11 | 4.65 | +12.31 |
+| EU_N → BALTIC:ban | 24.84 | 2.14 | +11.84 |
+| US_E → EU_N:ban | 20.41 | 8.04 | +11.77 |
+| MED_W → EU_N:ban | 11.43 | 4.41 | +11.39 |
+
+Signs: the 35 terms on new pairs are all positive (they make a new supplier dearer). On baseline pairs, 148 terms are negative (an observed supplier is made cheaper) and 91 positive.
+
+The largest negative terms (−300 to −41 USD/t) are all on baseline pairs with almost no tonnes (less than 100 t each; 102 of the 461 baseline pairs have less than 1,000 t), e.g. SEA → EAF, ZA → OMAN, China → Caribbean. Their cheapest route is expensive (C = 65–316 USD/t): these tiny pairs have unusual values per tonne, which enter the holding cost. So the observed pattern is only optimal with a large negative term. Together they carry less than 0.001 Mt.
 
 ### Validations A and B, Model S vs Model F (relative caps)
 
 Percent change against the model's own baseline; observed against 2019–23 (and Jan–Oct 2023).
 
-| Validation | Passage | Observed | Model F | Model S |
-|---|---|---|---|---|
-| A: Red Sea 2024 | Suez | −51.2% (−60.2%) | −59.8% | −56.7% |
-| A: Red Sea 2024 | **Cape of Good Hope** | +82.8% (+73.0%) | +42.5% | +42.0% |
-| A: Red Sea 2024 | **Southeast Asian straits** | +21.1% (+4.3%) | +0.5% | +0.4% |
-| B: Hormuz 2026 | Suez | −44.8% (−55.0%) | −53.2% | −53.4% |
-| B: Hormuz 2026 | **Cape of Good Hope** | +102.4% (+91.5%) | +23.5% | +35.2% |
-| B: Hormuz 2026 | **Southeast Asian straits** | +20.4% (+3.8%) | −14.4% | −10.2% |
-| B: Hormuz + Bab-el-Mandeb 2026 | Suez | −40.0% (−51.1%) | −62.6% | −60.0% |
-| B: Hormuz + Bab-el-Mandeb 2026 | **Cape of Good Hope** | +82.4% (+72.6%) | +30.7% | +41.9% |
-| B: Hormuz + Bab-el-Mandeb 2026 | **Southeast Asian straits** | +19.1% (+2.6%) | −16.7% | −12.5% |
+| Validation | Passage | Observed | Model F | S0 | **Model S** |
+|---|---|---|---|---|---|
+| A: Red Sea 2024 | Suez | −51.2% (−60.2%) | −59.8% | −56.9% | −54.7% |
+| A: Red Sea 2024 | **Cape of Good Hope** | +82.8% (+73.0%) | +42.5% | +42.9% | +35.7% |
+| A: Red Sea 2024 | **Southeast Asian straits** | +21.1% (+4.3%) | +0.5% | +0.2% | −1.8% |
+| B: Hormuz 2026 | Suez | −44.8% (−55.0%) | −53.2% | −53.8% | −53.1% |
+| B: Hormuz 2026 | **Cape of Good Hope** | +102.4% (+91.5%) | +23.5% | +35.9% | +31.6% |
+| B: Hormuz 2026 | **Southeast Asian straits** | +20.4% (+3.8%) | −14.4% | −10.8% | −11.6% |
+| B: Hormuz + Bab-el-Mandeb 2026 | Suez | −40.0% (−51.1%) | −62.6% | −61.8% | −62.8% |
+| B: Hormuz + Bab-el-Mandeb 2026 | **Cape of Good Hope** | +82.4% (+72.6%) | +30.7% | +42.5% | +37.3% |
+| B: Hormuz + Bab-el-Mandeb 2026 | **Southeast Asian straits** | +19.1% (+2.6%) | −16.7% | −13.3% | −14.7% |
 
-| Validation | MAE vs 2019–23, F / S | MAE vs Jan–Oct 2023, F / S | Signs right, F / S | Unserved crude, F / S |
+| Validation | MAE vs 2019–23, F / S0 / S | MAE vs Jan–Oct 2023, F / S0 / S | Signs right, F / S0 / S | Unserved crude, F / S |
 |---|---|---|---|---|
-| A: Red Sea 2024 | 23.1 / 22.3 pp | 11.6 / 12.8 pp | 3 / 3 of 3 | 0 / 0 Mt |
-| B: Hormuz 2026 | 40.7 / 35.5 pp | 29.3 / 23.9 pp | 2 / 2 of 3 | 546.4 / 543.2 Mt |
-| B: Hormuz + Bab-el-Mandeb 2026 | 36.7 / 30.7 pp | 24.2 / 18.2 pp | 2 / 2 of 3 | 546.4 / 543.2 Mt |
+| A: Red Sea 2024 | 23.1 / 22.1 / 24.5 pp | 11.6 / 12.5 / 16.3 pp | 3 / 3 / 2 of 3 | 0 / 0 Mt |
+| B: Hormuz 2026 | 40.7 / 35.6 / 37.1 pp | 29.3 / 23.8 / 25.7 pp | 2 / 2 / 2 of 3 | 546.4 / 543.2 Mt |
+| B: Hormuz + Bab-el-Mandeb 2026 | 36.7 / 31.3 / 33.9 pp | 24.2 / 18.9 / 21.4 pp | 2 / 2 / 2 of 3 | 546.4 / 543.2 Mt |
 
 - **Cape magnitude:**
-  - In validation B, Model S moves closer to observed by 11–12 percentage points: +35.2% against +23.5% in stage 1, +41.9% against +30.7% in stage 2. It is still well below the observed +102.4% and +82.4%.
-  - In validation A, no change: +42.0% against +42.5%.
+  - In validation B, Model S is 7–8 percentage points closer to observed than Model F: +31.6% against +23.5% in stage 1, +37.3% against +30.7% in stage 2. It is still far below the observed +102.4% and +82.4%.
+  - In validation A, Model S is further from observed: +35.7% against +42.5%.
 - **Southeast Asian straits:**
-  - The sign is still wrong in both stages of validation B. Model S is −10.2% and −12.5%, against −14.4% and −16.7% for Model F; observed +20.4% and +19.1%.
-  - In validation A both models give +0.4–0.5%. With δ × 2 it is +0.0%, so validation A has 2 of 3 signs right in that run.
-- **Sensitivity** (Cape, stage 1 / stage 2):
-  - δ × 0: +33.7% / +39.9%;
-  - δ × 2: +30.4% / +36.9%;
-  - supply +5%: +40.5% / +46.4%.
-  - The Southeast Asian straits stay negative in every run (−10.1% to −13.9%).
-  - Unserved crude in validation B is 543.2 Mt in every run with no spare supply, and 472.4 Mt with supply +5%.
+  - The sign is still wrong in both stages of validation B: −11.6% and −14.7% (observed +20.4% and +19.1%; against Jan–Oct 2023 +3.8% and +2.6%).
+  - In validation A, Model S turns the small rise of Model F (+0.5%) into a small fall (−1.8%). So Model S has 2 of 3 signs right in validation A, against 3 of 3 for Model F.
+- **The calibration costs some of the gain of S0:** without the terms, the Cape in validation B is +35.9% and +42.5%. With the terms, importers stay closer to their 2024 suppliers.
+- **Sensitivity** (terms re-fitted in every run; Cape, stage 1 / stage 2):
+  - δ × 0: +34.5% / +43.5%;
+  - δ × 2: +29.9% / +36.9%;
+  - supply +5%: +34.0% / +39.4%.
+  - The Southeast Asian straits stay negative in every run of validation B (−9.0% to −14.7%) and of validation A (−0.3% to −1.8%).
+  - MAE in validation B, stage 1: 32.6 (δ × 0) to 37.9 pp (δ × 2); stage 2: 30.5 to 33.9 pp.
+  - Unserved crude in validation B: 543.2 Mt with no spare supply, 472.4 Mt with supply +5%.
+  - δ × 0: the terms make the BACI pattern optimal, but not the only optimum (b and e then cost the same), and the solver returns another one: 1,411.2 Mt (63.9%) changes supplier at baseline. δ × 2 and supply +5% reproduce the BACI pattern exactly.
 
 ### Closures, Model S vs Model F
 
 | Closed | Δ social, F | Δ social, S | S − F | Net lost trade, F / S | Lost-trade share, F / S | Class (both) | Unserved crude, F / S (Mt) |
 |---|---|---|---|---|---|---|---|
-| Hormuz + Bab-el-Mandeb | 613.60 | 609.78 | −3.83 | 578.59 / 569.02 | 94% / 93% | non-substitutable | 546.4 / 543.2 |
-| Hormuz | 579.93 | 575.88 | −4.04 | 578.60 / 568.94 | 100% / 99% | non-substitutable | 546.4 / 543.2 |
-| Bosporus | 167.78 | 163.54 | −4.24 | 164.22 / 161.46 | 98% / 99% | non-substitutable | 82.5 / 74.8 |
-| Gibraltar | 57.07 | 45.73 | −11.34 | 9.94 / −0.01 | 17% / 0% | substitutable | 0 / 0 |
-| Suez + Panama | 48.23 | 46.72 | −1.52 | 0 / 0 | 0% / 0% | substitutable | 0 / 0 |
-| Bab-el-Mandeb | 37.70 | 36.87 | −0.83 | 0 / 0 | 0% / 0% | substitutable | 0 / 0 |
-| Suez | 33.72 | 32.65 | −1.07 | 0 / 0 | 0% / 0% | substitutable | 0 / 0 |
-| Panama | 11.54 | 11.09 | −0.45 | 0 / 0 | 0% / 0% | substitutable | 0 / 0 |
-| Malacca | 6.95 | 6.86 | −0.09 | 0 / 0 | 0% / 0% | substitutable | 0 / 0 |
+| Hormuz + Bab-el-Mandeb | 613.60 | 604.78 | −8.82 | 578.59 / 565.44 | 94% / 93% | non-substitutable | 546.4 / 543.2 |
+| Hormuz | 579.93 | 571.47 | −8.46 | 578.60 / 565.46 | 100% / 99% | non-substitutable | 546.4 / 543.2 |
+| Bosporus | 167.78 | 163.34 | −4.44 | 164.22 / 161.12 | 98% / 99% | non-substitutable | 82.5 / 74.2 |
+| Gibraltar | 57.07 | 46.64 | −10.43 | 9.94 / −0.01 | 17% / 0% | substitutable | 0 / 0 |
+| Suez + Panama | 48.23 | 48.05 | −0.18 | 0 / 0 | 0% / 0% | substitutable | 0 / 0 |
+| Bab-el-Mandeb | 37.70 | 36.28 | −1.41 | 0 / 0 | 0% / 0% | substitutable | 0 / 0 |
+| Suez | 33.72 | 33.55 | −0.18 | 0 / 0 | 0% / 0% | substitutable | 0 / 0 |
+| Panama | 11.54 | 11.54 | −0.00 | 0 / 0 | 0% / 0% | substitutable | 0 / 0 |
+| Malacca | 6.95 | 6.95 | −0.00 | 0 / 0 | 0% / 0% | substitutable | 0 / 0 |
 
 (bn USD/yr.)
 - No closure changes class, and none is borderline or clipped in either model.
 - Gibraltar: Model F leaves 157.2 Mt more unserved than at baseline (169.0 Mt in all); Model S leaves none (11.8 Mt, the baseline level).
-- Sensitivity, Δ social of the Hormuz closure:
-  - δ × 0: 575.20 bn;
-  - δ × 2: 576.35 bn;
-  - supply +5%: 556.76 bn.
-- The classes are the same in all four Model S runs.
+- Sensitivity, Δ social of the Hormuz closure: δ × 0 566.27 bn; δ × 2 575.85 bn; supply +5% 550.21 bn. Bosporus: 162.94, 163.65 and 143.64 bn.
+- The classes are the same in all four Model S runs; none is borderline or clipped.
 
 ## Five findings
 
 1. Closing Hormuz raises total cost by 578.84 bn per year. Its social cost of 579.93 bn is 1.33 bn rerouting and 578.60 bn net lost trade: lost-trade share 100%, non-substitutable. 1,324.4 Mt goes unserved. 240.7 Mt of its 1,467.8 Mt is still served, with East-West + Abu Dhabi (234.0 Mt) and Goreh–Jask (14.9 Mt) full. The Bosporus is the only other non-substitutable chokepoint: 166.73 bn, lost-trade share 98%, 38.2 of its 456.8 Mt still served.
 2. Gibraltar, Bab-el-Mandeb, Suez, Panama and Malacca are substitutable, with lost-trade shares of 17%, 0%, 0%, 0% and 0%. Their social costs are 57.07, 37.70, 33.72, 11.54 and 6.95 bn. No main result is borderline. In 33 of 35 sensitivity runs the classes stay the same. Gibraltar becomes non-substitutable with shipping cost ×0.5 (51%, borderline) and at capacity percentile 49.5 (69.6%), and Bab-el-Mandeb at capacity percentile 49.5 (54.0%, borderline).
-3. With the penalty floor, no trade outside Central Asia is unserved at baseline (before: 21.27 Mt in all). The 11.83 Mt still unserved is Central Asian trade, mostly Kazakh dry bulk (11.18 Mt), which finds every gateway full. Kazakh coal via Russian ports is 7.68 Mt in the model, against 11.7 Mt observed. With s = 1 for the inland nodes' trade it is 13.07 Mt, and unserved trade is 2.39 Mt.
-4. With supplier switching for crude oil (Model S, δ = 9.47 USD/t), 462.8 Mt of crude (21%) changes supplier already at baseline, so the BACI bilateral pattern is not reproduced. In the 2026 validation, the Cape rises by +35.2% and +41.9% (Model F: +23.5% and +30.7%; observed: +102.4% and +82.4%). The Southeast Asian straits still have the wrong sign: −10.2% and −12.5% (observed: +20.4% and +19.1%). Mean absolute error falls from 40.7 to 35.5 pp (stage 1) and from 36.7 to 30.7 pp (stage 2). No closure changes class.
+3. With the penalty floor, no trade outside Central Asia is unserved at baseline (before: 21.27 Mt in all). The 11.83 Mt still unserved is a result: Central Asian dry-bulk exports are gateway-capacity constrained at baseline (Kazakh dry bulk 11.18 of 23.33 Mt), consistent with the 2026 reports of Russian rail bottlenecks. It depends on the headroom assumption: 2.39 Mt with s = 1 for the inland nodes' trade, 0.02 Mt with headroom ×2. Kazakh coal via Russian ports is 7.68 Mt in the model, against 11.7 Mt observed (13.07 Mt with s = 1).
+4. Robustness check, supplier switching for crude oil (Model S, with the ban on Russian crude imports and calibrated pair terms, so that the 2024 pattern is reproduced exactly): in the 2026 validation the Cape rises by +31.6% and +37.3% (Model F: +23.5% and +30.7%; observed: +102.4% and +82.4%). The Southeast Asian straits still have the wrong sign: −11.6% and −14.7% (observed: +20.4% and +19.1%; +3.8% and +2.6% against Jan–Oct 2023). Mean absolute error falls from 40.7 to 37.1 pp (stage 1) and from 36.7 to 33.9 pp (stage 2), but rises in validation A (23.1 to 24.5 pp). Closure costs are 0–18% lower (Hormuz 571.47 against 579.93 bn), and no closure changes class.
 5. The Hormuz closure costs the United Arab Emirates 18.64% of GDP, Bahrain 18.50%, Iraq 16.73%, Kuwait 16.36% and Qatar 16.26%. A Bosporus closure costs Ukraine 12.56%, Kazakhstan 1.94% and Central Asia 1.17% of GDP (6.33 bn). Kazakhstan's BTC capacity is then worth 320.16 USD per tonne. A Suez closure costs Egypt 2.55% of GDP, mostly toll revenue (8.60 of 9.33 bn). A Panama closure costs Panama 4.25% (toll revenue 3.72 of 3.85 bn).

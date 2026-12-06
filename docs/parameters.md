@@ -4,7 +4,7 @@ One row per parameter in `config.yaml` that sets a number in the model. Columns:
 
 - **Value used**: the value in `config.yaml`.
 - **Exact number found**: the figure as it appears in the source, before any conversion.
-- **Date**: the date (or period) the figure refers to. All pages were accessed on 2026-12-05.
+- **Date**: the date (or period) the figure refers to. All pages were accessed on 2026-12-05, except the sources of Phases 4c–4d (§9, §10), accessed on 2026-12-06.
 - **How read**:
   - **page**: read on the source page or document itself.
   - **page (human)**: the page refused automated access; the human read it and confirmed the figure (after Checkpoints 4 and 4b, 2026-12-05).
@@ -190,7 +190,7 @@ Coordinates and distances were added by the coding agent.
 | observed_capacity gw_ir | (3.5 + 1.5) × 1.5 = 7.5 | Mt/yr | Kazakhstan–Iran 3.5 Mt; Uzbek cargo via Turkmenistan into Iran 1.5 Mt | Qazinform; Eurasianet | 2025 | doc: excerpt; headroom and adding the 1.5 Mt first **ASSUMPTION** |
 | sensitivity.headroom | 1.0, 1.5, 2.0 (also sets gw_titr = 4.12 × headroom) | × observed flow | — | gateways doc §4 | — | doc; gw_titr in these runs **ASSUMPTION** |
 | restriction.cut (S3, S5) | 0.97 on dry bulk of the Russian rail links | share | Kazakh coal transit to Europe via Russia 1 Mt → 0.03 Mt, Aug → Oct 2026 | Times of Central Asia | 2026 | doc: excerpt; a dry-bulk row at 3% of gw_ru_rail **ASSUMPTION** |
-| scenarios (S1–S5-worst, S6 = policy) | S5: Hormuz, Bab-el-Mandeb and Bosporus capped at their observed 2026 levels (validation B stage 2: relative caps, ±20% rule); S5-worst: Hormuz and Bab-el-Mandeb closed; both with the Russian rail restriction | — | — | gateways doc §2.5; human decision at the Checkpoint 4c review | — | human decision |
+| scenarios (S1–S5-full, S6 = policy) | S5: Hormuz, Bab-el-Mandeb and Bosporus capped at their observed 2026 levels (validation B stage 2: relative caps, ±20% rule); S5-full (Hormuz and Bab-el-Mandeb fully closed, Bosporus open), called S5-worst until the Checkpoint 4d review; both with the Russian rail restriction | — | — | gateways doc §2.5; human decisions at the Checkpoint 4c and 4d reviews | — | human decision |
 | scale factor for INL_ pairs (sensitivity) | s = 1 (other pairs keep s = 1.2615) | — | — | human decision at the Checkpoint 4c review | — | human decision |
 | observed_2025_mt (validation only) | CPC 64.8; Atyrau–Samara 9.2; BTC 1.263; TITR 4.12; Russian rail 21.5 (coal via Russian ports 11.7); Lianyungang 5.16; Iran 3.5 (KAZ) + 1.5 (UZB) | Mt | — | gateways doc §3.1, §3.4 (Kazakh Energy Ministry via Times of Central Asia; KazTransOil; Astana Times; KTZ; DKNews; Qazinform; Eurasianet) | 2025 | doc: excerpt |
 | container_usd_per_feu (sensitivity) | 6,450–6,900 (June 2026); 5,600–5,700 (Aug 2025) | USD per FEU | Xi'an → Alyat/Baku | TCRC via Georgia Today; Argus via index1520 | 2025–2026 | doc: excerpt (secondary) |
@@ -207,4 +207,12 @@ Coordinates and distances were added by the coding agent.
 | switching.supply_headroom | 0 (base); 0.05 (sensitivity) | share of baseline exports | — | human decision at the Checkpoint 4c review ("+5% as an ASSUMPTION") | — | **ASSUMPTION** |
 | importer penalty P_j | tonne-weighted mean of the Model F penalties of j's baseline crude pairs | USD per tonne | — | ours (SPEC §4d.6) | — | **ASSUMPTION** (listed at Checkpoint 4d) |
 | value per tonne of a new pair | the exporter's tonne-weighted average crude value per tonne | USD per tonne | — | ours (SPEC §4d.6) | — | **ASSUMPTION** (listed at Checkpoint 4d) |
+| switching.sanctions.exporter | RUS (its crude gets the supply units BALTIC:RUS, BLACK:RUS, KR:RUS) | — | — | human decision at the Checkpoint 4d review (step c) | — | human decision |
+| switching.sanctions.importers (EU27) | the 27 EU member states: no new or expanded flow from a Russian unit (the b-copy ≤ BACI 2024 stays) | — | Art. 3m(1): ban on imports of crude oil (CN 2709 00) originating in or exported from Russia; Art. 3m(3)(a): from **5 December 2022**; Art. 3m(3)(d), recital 16: pipeline crude exempt | [Council Regulation (EU) 2022/879 of 3 June 2022](https://eur-lex.europa.eu/eli/reg/2022/879/oj), OJ L 153, 3.6.2022, p. 53 | in force 2022–2026 | page |
+| switching.sanctions.importers (GBR) | United Kingdom | — | regulation 3: 5 December 2022 = date of the prohibitions on Russian oil (reg. 46Z3 of SI 2019/855) | [SI 2022/1122 (No. 16 Regulations), made 1 November 2022](https://www.legislation.gov.uk/uksi/2022/1122/made) | in force 5 Dec 2022 | page (the prohibition itself, reg. 46Z4: search summary) |
+| switching.sanctions.importers (USA) | United States | — | Sec. 1(a)(i): "the importation into the United States of the following products of Russian Federation origin: crude oil; ..." | [Executive Order 14066 of 8 March 2022](https://www.govinfo.gov/content/pkg/DCPD-202200148/html/DCPD-202200148.htm) (Federal Register 10 March 2022; 87 FR 13625: search summary) | in force 8 Mar 2022 | page |
+| switching.sanctions.importers (CAN) | Canada | — | s. 3.5(1) and Schedule 5, item 1 (HS 2709) | [SOR/2022-52](https://gazette.gc.ca/rp-pr/p2/2022/2022-03-30/html/sor-dors52-eng.html), Canada Gazette Part II, Vol. 156, No. 7 | registered and in force 10 Mar 2022 | page |
+| (not included) Japan | no ban in the model | — | only a 2022 commitment to phase out Russian oil "in principle", Sakhalin-2 exempt; Russian crude bought again in 2026 | S&P Global Commodity Insights, 9 June 2025; The Moscow Times, 2 May 2026 | 2025–2026 | search summary |
+| switching.calibration.margin_usd_per_t | 0.01 | USD per tonne | — | ours (SPEC §4d.8: numerical tie-break) | — | **ASSUMPTION** (listed at Checkpoint 5) |
+| calibrated pair terms t_ij | 274 nonzero of 1,123 unit pairs; Σ\|t\| = 2,640 USD/t; tonne-weighted mean \|t\| 2.55 USD/t (`outputs/tables/switching_calibration.csv`) | USD per tonne | — | inverse optimization (SPEC §4d.8, docs/model.md §3.3) | 2024 | computed |
 

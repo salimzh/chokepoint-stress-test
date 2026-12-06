@@ -36,14 +36,14 @@ gw_ru_rail,25.8,21.79207505532426,0.844654071911793,0.0,S5 Hormuz + Bab-el-Mande
 gw_cn_lyg,7.74,7.739999999999999,0.9999999999999999,57.59910898021977,S5 Hormuz + Bab-el-Mandeb at observed 2026 levels + Russian rail restricted
 gw_ir,7.5,2.7872312147316682,0.3716308286308891,0.0,S5 Hormuz + Bab-el-Mandeb at observed 2026 levels + Russian rail restricted
 gw_ru_rail_dry,0.7740000000000007,0.7740000000000007,1.0,116.97138931041555,S5 Hormuz + Bab-el-Mandeb at observed 2026 levels + Russian rail restricted
-gw_cpc,72.5,72.49999999999999,0.9999999999999998,4.046713774705477,S5-worst Hormuz + Bab-el-Mandeb closed + Russian rail restricted
-gw_btc,2.2,0.0,0.0,0.0,S5-worst Hormuz + Bab-el-Mandeb closed + Russian rail restricted
-gw_titr,4.5,4.499999999999999,0.9999999999999998,95.60161086280341,S5-worst Hormuz + Bab-el-Mandeb closed + Russian rail restricted
-gw_atyrau_samara,17.42837653478854,9.549307775026369,0.547917228891924,0.0,S5-worst Hormuz + Bab-el-Mandeb closed + Russian rail restricted
-gw_ru_rail,25.8,22.570947032476433,0.8748429082355207,0.0,S5-worst Hormuz + Bab-el-Mandeb closed + Russian rail restricted
-gw_cn_lyg,7.74,7.740000000000003,1.0000000000000004,41.32791375019809,S5-worst Hormuz + Bab-el-Mandeb closed + Russian rail restricted
-gw_ir,7.5,2.7872312147316682,0.3716308286308891,0.0,S5-worst Hormuz + Bab-el-Mandeb closed + Russian rail restricted
-gw_ru_rail_dry,0.7740000000000007,0.7740000000000006,0.9999999999999999,100.70019408039387,S5-worst Hormuz + Bab-el-Mandeb closed + Russian rail restricted
+gw_cpc,72.5,72.49999999999999,0.9999999999999998,4.046713774705477,"S5-full (Hormuz and Bab-el-Mandeb fully closed, Bosporus open) + Russian rail restricted"
+gw_btc,2.2,0.0,0.0,0.0,"S5-full (Hormuz and Bab-el-Mandeb fully closed, Bosporus open) + Russian rail restricted"
+gw_titr,4.5,4.499999999999999,0.9999999999999998,95.60161086280341,"S5-full (Hormuz and Bab-el-Mandeb fully closed, Bosporus open) + Russian rail restricted"
+gw_atyrau_samara,17.42837653478854,9.549307775026369,0.547917228891924,0.0,"S5-full (Hormuz and Bab-el-Mandeb fully closed, Bosporus open) + Russian rail restricted"
+gw_ru_rail,25.8,22.570947032476433,0.8748429082355207,0.0,"S5-full (Hormuz and Bab-el-Mandeb fully closed, Bosporus open) + Russian rail restricted"
+gw_cn_lyg,7.74,7.740000000000003,1.0000000000000004,41.32791375019809,"S5-full (Hormuz and Bab-el-Mandeb fully closed, Bosporus open) + Russian rail restricted"
+gw_ir,7.5,2.7872312147316682,0.3716308286308891,0.0,"S5-full (Hormuz and Bab-el-Mandeb fully closed, Bosporus open) + Russian rail restricted"
+gw_ru_rail_dry,0.7740000000000007,0.7740000000000006,0.9999999999999999,100.70019408039387,"S5-full (Hormuz and Bab-el-Mandeb fully closed, Bosporus open) + Russian rail restricted"
 gw_cpc,72.5,72.49999999999999,0.9999999999999998,4.046713774705477,S6.1 policy + baseline
 gw_btc,7.0,0.0,0.0,0.0,S6.1 policy + baseline
 gw_titr,10.0,10.0,1.0,48.08637377066164,S6.1 policy + baseline
@@ -81,11 +81,11 @@ gw_ru_rail,25.8,18.49229237331024,0.7167555183453581,0.0,S6.5 policy + Hormuz + 
 gw_cn_lyg,7.74,7.740000000000003,1.0000000000000004,31.292355303780198,S6.5 policy + Hormuz + Bab-el-Mandeb at observed 2026 levels + Russian rail restricted
 gw_ir,7.5,2.7872312147316682,0.3716308286308891,0.0,S6.5 policy + Hormuz + Bab-el-Mandeb at observed 2026 levels + Russian rail restricted
 gw_ru_rail_dry,0.7740000000000007,0.7740000000000007,1.0,90.66463563397598,S6.5 policy + Hormuz + Bab-el-Mandeb at observed 2026 levels + Russian rail restricted
-gw_cpc,72.5,72.49999999999999,0.9999999999999998,4.046713774705477,S6.5-worst policy + Hormuz + Bab-el-Mandeb closed + Russian rail restricted
-gw_btc,7.0,0.0,0.0,0.0,S6.5-worst policy + Hormuz + Bab-el-Mandeb closed + Russian rail restricted
-gw_titr,10.0,9.999999999999998,0.9999999999999998,55.7149039162569,S6.5-worst policy + Hormuz + Bab-el-Mandeb closed + Russian rail restricted
-gw_atyrau_samara,17.42837653478854,9.549307775026369,0.547917228891924,0.0,S6.5-worst policy + Hormuz + Bab-el-Mandeb closed + Russian rail restricted
-gw_ru_rail,25.8,21.613218745725277,0.8377216568110573,0.0,S6.5-worst policy + Hormuz + Bab-el-Mandeb closed + Russian rail restricted
-gw_cn_lyg,7.74,7.740000000000004,1.0000000000000004,6.738297918315084,S6.5-worst policy + Hormuz + Bab-el-Mandeb closed + Russian rail restricted
-gw_ir,7.5,2.7872312147316682,0.3716308286308891,0.0,S6.5-worst policy + Hormuz + Bab-el-Mandeb closed + Russian rail restricted
-gw_ru_rail_dry,0.7740000000000007,0.7740000000000007,1.0,64.72601258357754,S6.5-worst policy + Hormuz + Bab-el-Mandeb closed + Russian rail restricted
+gw_cpc,72.5,72.49999999999999,0.9999999999999998,4.046713774705477,"S6.5-full policy + (Hormuz and Bab-el-Mandeb fully closed, Bosporus open) + Russian rail restricted"
+gw_btc,7.0,0.0,0.0,0.0,"S6.5-full policy + (Hormuz and Bab-el-Mandeb fully closed, Bosporus open) + Russian rail restricted"
+gw_titr,10.0,9.999999999999998,0.9999999999999998,55.7149039162569,"S6.5-full policy + (Hormuz and Bab-el-Mandeb fully closed, Bosporus open) + Russian rail restricted"
+gw_atyrau_samara,17.42837653478854,9.549307775026369,0.547917228891924,0.0,"S6.5-full policy + (Hormuz and Bab-el-Mandeb fully closed, Bosporus open) + Russian rail restricted"
+gw_ru_rail,25.8,21.613218745725277,0.8377216568110573,0.0,"S6.5-full policy + (Hormuz and Bab-el-Mandeb fully closed, Bosporus open) + Russian rail restricted"
+gw_cn_lyg,7.74,7.740000000000004,1.0000000000000004,6.738297918315084,"S6.5-full policy + (Hormuz and Bab-el-Mandeb fully closed, Bosporus open) + Russian rail restricted"
+gw_ir,7.5,2.7872312147316682,0.3716308286308891,0.0,"S6.5-full policy + (Hormuz and Bab-el-Mandeb fully closed, Bosporus open) + Russian rail restricted"
+gw_ru_rail_dry,0.7740000000000007,0.7740000000000007,1.0,64.72601258357754,"S6.5-full policy + (Hormuz and Bab-el-Mandeb fully closed, Bosporus open) + Russian rail restricted"

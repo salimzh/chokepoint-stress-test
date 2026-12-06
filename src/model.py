@@ -171,11 +171,15 @@ class Network:
 def total_cost(paths: pd.DataFrame) -> pd.Series:
     """
     c[k,r] = shipping + tolls + holding + Panama friction + pipeline tariffs + land leg (USD per tonne)
-             + switching premium (Phase 4d paths only: column `switching`, see switching.py).
+             + switching premium and calibrated pair term (Phase 4d paths only: columns `switching` and
+               `calibration`, see switching.py).
     """
     cost = (paths["shipping"] + paths["toll"] + paths["holding"] + paths["friction"] + paths["pipeline_cost"]
             + paths["land"])
-    return cost + paths["switching"] if "switching" in paths else cost
+    for column in ("switching", "calibration"):
+        if column in paths:
+            cost = cost + paths[column]
+    return cost
 
 
 def real_cost(paths: pd.DataFrame) -> pd.Series:

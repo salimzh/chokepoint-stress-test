@@ -1,0 +1,2 @@
+unit_pairs,terms_nonzero,nonzero_on_baseline_pairs,nonzero_on_new_pairs,baseline_Mt_with_nonzero_term,sum_abs_t,tonne_weighted_mean_abs_t_baseline,t_min,t_p10_nonzero,t_median_nonzero,t_p90_nonzero,t_max,pairs_from_1Mt,max_abs_t_pairs_from_1Mt,share_of_baseline_Mt_with_abs_t_over_5
+1123,274,239,35,1102.8559902144525,2640.203517,2.5494095067035207,-300.184365,-15.2167728,-0.594276,7.007525600000001,22.025244,185,18.713649,0.202197477574917
