@@ -243,7 +243,7 @@ Code: [src/switching.py](../src/switching.py). In Model F a Japanese refinery th
 
 Russia's crude exports get their own exporter units ("BALTIC:RUS", "BLACK:RUS", "KR:RUS"). The importer countries that ban Russian crude (EU27, United Kingdom, United States, Canada; SPEC §4d.7) get their own importer units ("EU_N:ban", ...). Every other unit is a whole region. Each region's supply and demand are split by country, so the tonnes stay the same.
 
-The ban follows the country of **origin** (BACI exporter = Russia). Kazakh crude shipped through the CPC pipeline and loaded at Novorossiysk is of Kazakh origin. It belongs to the unit INL_KAZ and is never banned (OFAC FAQ 1020 for the US ban; SPEC §4d.7). Test: `test_sanctions_spare_kazakh_cpc_crude`.
+The ban follows the country of **origin** (BACI exporter = Russia). Kazakh crude shipped through the CPC pipeline and loaded at Novorossiysk is of Kazakh origin. It belongs to the unit INL_KAZ and is never banned. This matches the US ban (OFAC FAQ 1020) and the EU ban (Art. 3m(3)(c) of Regulation 833/2014, which also requires a non-Russian owner, not modeled); for the UK it is uncertain (SPEC §4d.7). Test: `test_sanctions_spare_kazakh_cpc_crude`.
 
 | Symbol | Meaning |
 |---|---|

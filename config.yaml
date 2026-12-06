@@ -733,10 +733,25 @@ switching:
     #   principle", with Sakhalin-2 crude exempt; Japan bought Russian crude again in 2026 (search summary only:
     #   S&P Global Commodity Insights, 9 June 2025; The Moscow Times, 2 May 2026).
     # The ban follows the country of ORIGIN (BACI exporter = RUS). Kazakh crude shipped through the CPC pipeline
-    # and loaded at Novorossiysk is of Kazakh origin (exporter unit INL_KAZ) and is NOT banned: OFAC FAQ 1020
-    # ("Does E.O. 14066 prohibit dealing in Kazakh-origin crude oil of the Caspian Pipeline Consortium?" - "No."),
-    # released 8 March 2022, updated 18 March 2022, https://ofac.treasury.gov/faqs/1020 (page read). Test:
-    # test_sanctions_spare_kazakh_cpc_crude in tests/test_model.py.
+    # and loaded at Novorossiysk is of Kazakh origin (exporter unit INL_KAZ): the model bans it for none of the four.
+    # Test: test_sanctions_spare_kazakh_cpc_crude in tests/test_model.py. Treatment of CPC crude by country:
+    # - US: not banned. OFAC FAQ 1020 ("Does E.O. 14066 prohibit dealing in Kazakh-origin crude oil of the
+    #   Caspian Pipeline Consortium?" - "No."), released 8 March 2022, updated 18 March 2022,
+    #   https://ofac.treasury.gov/faqs/1020 (page read).
+    # - EU: not banned. Art. 3m(3)(c) of Regulation 833/2014 (inserted by Regulation 2022/879) exempts seaborne
+    #   crude that originates in a third country and is only loaded in, departing from or transiting through
+    #   Russia, provided both its origin and its owner are non-Russian. The Commission FAQ on Art. 3m (as of
+    #   2 August 2023) names Kazakhstan as an example. Verified by the human (Checkpoint 5 follow-up, 2026-12-06).
+    #   The owner condition is not modeled: all Kazakh-origin crude counts as exempt.
+    # - UK: UNCERTAIN (Checkpoint 5 follow-up, 2026-12-06, sources as reported by the human). Reg. 46Z4 of
+    #   SI 2019/855 bans oil "consigned from Russia", which on its face covers CPC loadings. Argus (22 May 2025)
+    #   reported a UK proposal to exempt CPC Blend if its Russian content is at most 15%. UK General Licence
+    #   INT/2026/9247168 (issued 19 March 2026, expires 18 March 2028) permits dealings with Transneft for
+    #   Kazakh-origin crude only loaded in or transiting Russia, but it is issued under the financial-sanctions
+    #   regulations, not the import ban. The volumes are small: about 24,000 b/d in early 2025 (Argus), about
+    #   1.2 Mt/yr at 7.33 bbl/t; Kazakh crude to the UK in BACI 2024: 0.39 Mt (0.50 Mt scaled), 0.6% of
+    #   Kazakh crude exports. The model keeps the origin rule for the UK too.
+    # - Canada: not checked (Kazakh crude to Canada in BACI 2024: 0 t).
     importers: [AUT, BEL, BGR, HRV, CYP, CZE, DNK, EST, FIN, FRA, DEU, GRC, HUN, IRL, ITA, LVA, LTU, LUX, MLT, NLD,
                 POL, PRT, ROU, SVK, SVN, ESP, SWE, GBR, USA, CAN]
   # Calibration of pair-specific cost terms by inverse optimisation (Checkpoint 4d review, step b): the smallest
