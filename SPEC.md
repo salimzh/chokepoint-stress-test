@@ -539,6 +539,14 @@ Stop and report: the baseline deviation from the BACI crude pattern; validations
 - Footer: data sources and citations (PortWatch, CEPII BACI, searoute) and a one-line limitations note.
 - README: how to deploy on Streamlit Community Cloud.
 
+### 7.1 Implementation choices not written above (listed at Checkpoint 5 for approval)
+1. **Calibration file:** besides `data/processed/`, the app reads `config.yaml`, `regions.yaml` and s, f from `outputs/tables/calibration.csv` (re-fitting them would take minutes).
+2. **Parameter sliders:** shipping cost per tonne-mile (×0.5–1.5) and the lost-trade factor (0.25–1.0); s and f stay at their calibrated values.
+3. **Presets** = the caps of validations A and B (relative method, ±20% rule), rounded to 0.01% of capacity. The preset can also be chosen in the link (`?preset=Hormuz+2026`).
+4. **Map:** straight arcs between the region ports of the 15 pairs with the most rerouted tonnes (rerouted = half the sum of |Δx| over the pair's routes, minus the change in unserved tonnes), not the sea routes themselves. Chokepoints: the mean position of their PortWatch points.
+5. **Countries:** cost as % of GDP, as in §4.6. **Shadow prices:** the seven chokepoints always; pipelines and gateways only when they bind.
+6. **Theme:** `.streamlit/config.toml` (light theme, the blue of the figures' ramp, viewer toolbar).
+
 ### ✅ Checkpoint 5
 App runs locally; screenshot saved to `outputs/figures/app.png`.
 

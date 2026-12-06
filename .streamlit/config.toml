@@ -1,0 +1,12 @@
+# Streamlit settings for app/streamlit_app.py (Phase 5). Light theme, so the page matches the light
+# basemap and the colour ramp of the figures; primary colour = step 500 of the blue ramp.
+[theme]
+base = "light"
+primaryColor = "#2370cd"
+textColor = "#191919"
+
+[client]
+toolbarMode = "viewer"
+
+[browser]
+gatherUsageStats = false

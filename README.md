@@ -147,6 +147,29 @@ Key results ([outputs/results_summary.md](outputs/results_summary.md)):
 - **Validation B (2026):** the Cape rises by +31.6% / +37.3% in Model S against +23.5% / +30.7% in Model F (observed +102.4% / +82.4%). The Southeast Asian straits still have the wrong sign (−11.6% / −14.7%; observed +20.4% / +19.1%). Mean absolute error 37.1 / 33.9 pp against 40.7 / 36.7 pp. In validation A the fit is a little worse (24.5 against 23.1 pp).
 - **Closures:** the social cost is a little lower in Model S for every closure (Hormuz 571.47 vs 579.93 bn USD; Gibraltar 46.64 vs 57.07 bn USD). No chokepoint changes class.
 
+## Phase 5 — the app
+
+```bash
+streamlit run app/streamlit_app.py      # then open http://localhost:8501
+```
+
+![The app with the "Hormuz + Bab-el-Mandeb 2026" preset](outputs/figures/app.png)
+
+The app solves the main model (Model F) for your scenario and compares it with the baseline:
+- **Sidebar:** the open capacity of each of the seven capacitated chokepoints (0–100%); the presets "Baseline", "Red Sea 2024", "Hormuz 2026" and "Hormuz + Bab-el-Mandeb 2026" (the caps of validations A and B); and two parameters, the shipping cost per tonne-mile (×0.5 to ×1.5) and the lost-trade factor (0.25 to 1.0). The scale factor s and the Panama friction f stay at their calibrated values.
+- **Main area:** the change in total cost, the unserved trade (tonnes and value) and the lost-trade share with its class; a map with the regions, the chokepoints coloured by how full they are, and the 15 region pairs with the most rerouted tonnes; the 15 countries with the highest cost as a share of GDP; and the shadow prices of the capacity rows.
+- **Speed:** the first start builds the network (about 15–35 s, once per server). After that, a change of the capacity sliders solves one LP in about 0.4–0.5 s; a change of the parameters solves two (about 1 s).
+- It reads only files in the repository: `config.yaml`, `regions.yaml`, `data/processed/*.csv` and `outputs/tables/calibration.csv` (s and f). Nothing is downloaded.
+- A link can choose the preset, e.g. `http://localhost:8501/?preset=Hormuz+2026`.
+
+### Deploy on Streamlit Community Cloud
+
+1. Push the repository to GitHub, with `data/processed/`, `outputs/tables/calibration.csv`, `config.yaml`, `regions.yaml`, `requirements.txt` and `.streamlit/config.toml` (all are tracked; `data/raw/` is not needed).
+2. Sign in at [share.streamlit.io](https://share.streamlit.io) with your GitHub account and click **Create app** → **Deploy a public app from GitHub**.
+3. Repository: your fork of this repository; branch: `main`; main file path: `app/streamlit_app.py`.
+4. Under **Advanced settings**, choose Python **3.12** (the version of `requirements.txt`). No secrets are needed.
+5. Click **Deploy**. Community Cloud installs the packages of `requirements.txt` (repository root) and starts the app. The first visit builds the network; later visits use the cache until the app restarts.
+
 ## Limitations
 
 The full list is in [SPEC.md §8](SPEC.md). Recorded so far:
