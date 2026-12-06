@@ -55,6 +55,8 @@ ROW_NAMES = {"pipeline_saudi_uae": "East-West + Abu Dhabi pipelines", "pipeline_
              "gw_titr": "Middle Corridor (TITR)", "gw_ru_rail": "Russian rail (Central Asian exports)",
              "gw_ru_rail_dry": "Russian rail, dry bulk", "gw_cn_lyg": "China, Lianyungang", "gw_ir": "Iran, Bandar Abbas"}
 PRESETS = ["Baseline", "Red Sea 2024", "Hormuz 2026", "Hormuz + Bab-el-Mandeb 2026"]
+FIRST_LOAD_MESSAGE = ("First load takes about a minute: the model builds the shipping network once. "
+                      "After that each scenario takes about a second.")
 
 
 # ---------------------------------------------------------------------------
@@ -116,7 +118,7 @@ def preset_shares(config: dict, base: model.Solution, capacity: pd.Series) -> di
     return out
 
 
-@st.cache_resource(show_spinner="Building the network from data/processed/ (first start only)...")
+@st.cache_resource(show_spinner=False)   # main() shows FIRST_LOAD_MESSAGE while this runs
 def load() -> dict:
     """The calibrated Model F network, its capacities and everything the app shows next to it."""
     config = model.load_yaml("config.yaml")
@@ -247,7 +249,10 @@ def apply_preset() -> None:
 
 def main() -> None:
     st.set_page_config(page_title="Chokepoint Stress-Test", layout="wide")
-    data = load()
+    # Shown at the top of the page while load() runs. st.spinner appears only after 0.5 s, so once
+    # the network is cached (every later rerun and visit) the message does not show at all.
+    with st.spinner(FIRST_LOAD_MESSAGE, show_time=True):
+        data = load()
     config = data["config"]
     chokepoints = config["chokepoints"]["capacitated"]
 

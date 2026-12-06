@@ -224,3 +224,6 @@ __marimo__/
 
 # Project data (large raw downloads)
 data/raw/
+
+# Zip archives of the outputs (made locally, not part of the project)
+outputs/*.zip

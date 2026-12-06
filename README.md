@@ -135,7 +135,18 @@ Key results ([outputs/results_summary.md](outputs/results_summary.md)):
 - **Validation A (Red Sea 2024), reported as it is:** the fit is a little worse in Model S (24.5 against 23.1 pp; 2 of 3 signs right against 3 of 3). Model S targets crude re-sourcing, which mattered in 2026, not in 2024.
 - **Closures:** the social cost is a little lower in Model S for every closure (Hormuz 571.47 vs 579.93 bn USD; Gibraltar 46.64 vs 57.07 bn USD). No chokepoint changes class.
 
-## Data
+## Data sources and licences
+
+### Licences
+
+- **CEPII BACI** (bilateral trade 2024, HS22, version V202601): [Etalab Open Licence 2.0](https://www.etalab.gouv.fr/wp-content/uploads/2018/11/open-licence.pdf). Cite: Gaulier, G. and Zignago, S. (2010), "BACI: International Trade Database at the Product-Level. The 1994-2007 Version", CEPII Working Paper 2010-23. [CEPII BACI page](https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37).
+- **IMF PortWatch** (chokepoint transits, ports, port volumes): made by the IMF and the University of Oxford, based on AIS ship-position data from the UN Global Platform. Used under the [IMF terms of use](https://www.imf.org/external/terms.htm). Required citation: "Sources: UN Global Platform; IMF PortWatch (portwatch.imf.org)." The IMF World Economic Outlook (GDP of Taiwan) is used under the same terms.
+- **CEPII Gravity** (land borders, release V202211): [Etalab Open Licence 2.0](https://www.etalab.gouv.fr/wp-content/uploads/2018/11/open-licence.pdf). Cite: Conte, M., Cotterlaz, P. and Mayer, T. (2022), "The CEPII Gravity database", CEPII Working Paper 2022-05. [CEPII Gravity page](https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=8).
+- **World Bank** (World Development Indicators: GDP; Commodity Price Data, the Pink Sheet: Brent and Dubai prices): used under the World Bank's [terms of use for datasets](https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets), with attribution to the World Bank.
+- **U.S. Energy Information Administration (EIA)** ("World Oil Transit Chokepoints", bypass pipeline capacities): U.S. government publications are in the public domain ([EIA copyright and reuse](https://www.eia.gov/about/copyrights_reuse.php)). Source: U.S. Energy Information Administration (3 March 2026).
+- **The files in `data/processed/` are derived from these sources**: cleaned, aggregated and joined by the scripts in `src/`. PortWatch: `chokepoints.csv`, `chokepoints_daily.csv`, `ports.csv`, `port_volumes.csv`. BACI: `demand.csv`, `demand_countries.csv`. Gravity: `contig_pairs.csv`. World Bank and IMF: `gdp.csv`. World Bank Pink Sheet: `crude_spread_2024.csv`. The other files combine these with searoute sea routes and the parameters in [config.yaml](config.yaml). Every column is described in [docs/data_dictionary.md](docs/data_dictionary.md). The original downloads (`data/raw/`) are not in the repository.
+
+### All sources
 
 - Chokepoint transits (data as of 2026-11-29) and port volumes: Sources: UN Global Platform; IMF PortWatch (portwatch.imf.org).
 - Bilateral trade: CEPII BACI, Gaulier, G. and Zignago, S. (2010), "BACI: International Trade Database at the Product-Level. The 1994-2007 Version", CEPII Working Paper 2010-23. https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37
