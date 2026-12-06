@@ -2,7 +2,8 @@
 Tests of the LP (SPEC.md §3.5), run on the real project data in data/processed/.
 
 Tests 1-5 are SPEC §3.5; the others check SPEC §3.3 (tolls), §3.6 (ship size), §3.7 (friction)
-§3.8 (bypass pipelines), Phase 4c (Central Asian gateways) and Phase 4d (Model S).
+§3.8 (bypass pipelines), Phase 4c (Central Asian gateways), Phase 4d (Model S) and the Checkpoint 5
+answers (Kazakh CPC crude is not banned).
 
 Run from the project folder:   python -m pytest tests -v
 """
@@ -273,3 +274,38 @@ def test_switching_calibration(baseline):
     assert table["deviation_Mt"].abs().max() < 1e-3
     assert table["e_Mt"].sum() < 1e-3
     assert terms["t_usd_per_t"].notna().all()
+
+
+def test_sanctions_spare_kazakh_cpc_crude(baseline):
+    """
+    Checkpoint 5 answers: the ban on Russian crude follows the country of ORIGIN. Kazakh crude shipped
+    through the CPC pipeline and loaded at Novorossiysk is of Kazakh origin and not banned (OFAC FAQ 1020).
+    In Model S its supply unit INL_KAZ keeps its routes through gw_cpc to the banning importers (b- and
+    e-copies), while Russian crude loaded in the same region (BLACK:RUS) may not ship any new or extra
+    tonnes to them (no e-copy; it keeps only its BACI 2024 trade, mostly Druzhba pipeline crude, SPEC §8).
+    """
+    import switching
+
+    config, network, capacity = baseline
+    network_s = switching.model_s(network, config, config["switching"]["delta_usd_per_t"])
+    crude = network_s.paths[network_s.paths["copy"] != ""]
+
+    kazakh = crude[crude["exporter"] == "INL_KAZ"]
+    assert len(kazakh) > 0
+    assert not kazakh["banned"].any()
+
+    through_cpc = kazakh["passages"].apply(lambda passages: "gw_cpc" in passages)
+    to_banning = kazakh["importer"].str.endswith(switching.BAN)
+    cpc_to_banning = kazakh[through_cpc & to_banning]
+    assert (cpc_to_banning["copy"] == "b").any()          # the 2024 trade (e.g. to MED_W:ban, EU_N:ban)
+    assert (cpc_to_banning["copy"] == "e").any()          # and room to ship more
+    assert cpc_to_banning["B"].max() > 1e6
+
+    banned_exporters = crude.loc[crude["banned"], "exporter"].unique()
+    assert len(banned_exporters) > 0
+    assert all(exporter.endswith(switching.RUSSIA) for exporter in banned_exporters)
+    russian_black_sea = crude[crude["exporter"] == "BLACK" + switching.RUSSIA]
+    assert len(russian_black_sea) > 0
+    russian_to_banning = russian_black_sea[russian_black_sea["importer"].str.endswith(switching.BAN)]
+    assert russian_to_banning["banned"].all()
+    assert (russian_to_banning["copy"] != "e").all()

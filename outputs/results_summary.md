@@ -436,10 +436,11 @@ Model S lets every crude importer buy from any exporter, on the existing routes.
 Added at the Checkpoint 4d review:
 - **(c) Ban on imports of Russian seaborne crude.** EU27, United Kingdom, United States and Canada may not start or expand buying Russian crude (no e-copy). Legal sources and start dates:
   - EU: Council Regulation (EU) 2022/879 of 3 June 2022, Art. 3m, from 5 December 2022 (pipeline crude exempt);
-  - UK: SI 2022/1122, from 5 December 2022;
-  - US: Executive Order 14066 of 8 March 2022;
+  - UK: the ban was inserted by SI 2022/850 (Amendment No. 14), and SI 2022/1122 (Amendment No. 16) brought its start date forward to 5 December 2022 (both verified by the human);
+  - US: Executive Order 14066 of 8 March 2022, 87 FR 13625, 10 March 2022 (verified by the human);
   - Canada: SOR/2022-52, in force 10 March 2022.
   - Japan is not included (no legal ban).
+  - The ban follows the country of origin. Kazakh crude shipped through the CPC pipeline and loaded at Novorossiysk is not banned: OFAC FAQ 1020 (March 2022) treats Kazakh-origin CPC crude as not covered by E.O. 14066. In the model it belongs to the supply unit INL_KAZ, which is never banned: it keeps its CPC routes to the banning importers, with room to expand (BACI 2024, scaled: 30.8 Mt to MED_W:ban, 24.2 Mt to EU_N:ban, 8.2 Mt to BLACK:ban, 7.2 Mt to MED_E:ban). Test: `test_sanctions_spare_kazakh_cpc_crude` in tests/test_model.py. The EU and UK treatment of CPC crude was not checked; the model applies the origin rule to all four banning countries.
   - What BACI 2024 still records stays possible (b-copy ≤ BACI): 16.03 Mt scaled, mostly Druzhba pipeline crude to Hungary, Slovakia and the Czech Republic.
 - **(b) Calibrated pair terms** t_ij: the smallest adjustments (minimum Σ|t|) that make the BACI 2024 crude pattern optimal at baseline (inverse optimization; docs/model.md §3.3). δ still applies only to new or expanded flows. The terms are fitted at baseline and kept fixed in every scenario.
 
@@ -508,7 +509,7 @@ Largest terms on pairs with at least 1 Mt:
 
 Signs: the 35 terms on new pairs are all positive (they make a new supplier dearer). On baseline pairs, 148 terms are negative (an observed supplier is made cheaper) and 91 positive.
 
-The largest negative terms (−300 to −41 USD/t) are all on baseline pairs with almost no tonnes (less than 100 t each; 102 of the 461 baseline pairs have less than 1,000 t), e.g. SEA → EAF, ZA → OMAN, China → Caribbean. Their cheapest route is expensive (C = 65–316 USD/t): these tiny pairs have unusual values per tonne, which enter the holding cost. So the observed pattern is only optimal with a large negative term. Together they carry less than 0.001 Mt.
+The largest negative terms (−300 to −41 USD/t) are all on baseline pairs with almost no tonnes (less than 100 t each; 102 of the 461 baseline pairs have less than 1,000 t), e.g. SEA → EAF, ZA → OMAN, China → Caribbean. Their cheapest route is expensive (C = 65–316 USD/t): these tiny pairs have unusual values per tonne, which enter the holding cost. So the observed pattern is only optimal with a large negative term. Together they carry less than 0.001 Mt. These terms are kept, as a documented caveat (Checkpoint 5 answers). What matters for the results is the tonne-weighted picture: mean |t| 2.55 USD/t on baseline pairs, 20.2% of baseline tonnes with |t| > 5, and at most 18.71 USD/t on the 185 pairs with at least 1 Mt.
 
 ### Validations A and B, Model S vs Model F (relative caps)
 
@@ -538,6 +539,7 @@ Percent change against the model's own baseline; observed against 2019–23 (and
 - **Southeast Asian straits:**
   - The sign is still wrong in both stages of validation B: −11.6% and −14.7% (observed +20.4% and +19.1%; against Jan–Oct 2023 +3.8% and +2.6%).
   - In validation A, Model S turns the small rise of Model F (+0.5%) into a small fall (−1.8%). So Model S has 2 of 3 signs right in validation A, against 3 of 3 for Model F.
+- **Validation A is reported as it is** (Checkpoint 5 answers). Model S targets crude re-sourcing, which mattered in 2026, not in 2024.
 - **The calibration costs some of the gain of S0:** without the terms, the Cape in validation B is +35.9% and +42.5%. With the terms, importers stay closer to their 2024 suppliers.
 - **Sensitivity** (terms re-fitted in every run; Cape, stage 1 / stage 2):
   - δ × 0: +34.5% / +43.5%;
@@ -546,7 +548,7 @@ Percent change against the model's own baseline; observed against 2019–23 (and
   - The Southeast Asian straits stay negative in every run of validation B (−9.0% to −14.7%) and of validation A (−0.3% to −1.8%).
   - MAE in validation B, stage 1: 32.6 (δ × 0) to 37.9 pp (δ × 2); stage 2: 30.5 to 33.9 pp.
   - Unserved crude in validation B: 543.2 Mt with no spare supply, 472.4 Mt with supply +5%.
-  - δ × 0: the terms make the BACI pattern optimal, but not the only optimum (b and e then cost the same), and the solver returns another one: 1,411.2 Mt (63.9%) changes supplier at baseline. δ × 2 and supply +5% reproduce the BACI pattern exactly.
+  - δ × 0, reported as it is (Checkpoint 5 answers): with δ = 0 the LP has multiple optimal solutions (degeneracy). The b-copy and the e-copy of a pair then cost the same, so the 2024 pattern is optimal but not unique, and the solver returns another optimum: 1,411.2 Mt (63.9%) changes supplier at baseline. δ × 2 and supply +5% reproduce the BACI pattern exactly.
 
 ### Closures, Model S vs Model F
 

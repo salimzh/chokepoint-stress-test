@@ -243,6 +243,8 @@ Code: [src/switching.py](../src/switching.py). In Model F a Japanese refinery th
 
 Russia's crude exports get their own exporter units ("BALTIC:RUS", "BLACK:RUS", "KR:RUS"). The importer countries that ban Russian crude (EU27, United Kingdom, United States, Canada; SPEC §4d.7) get their own importer units ("EU_N:ban", ...). Every other unit is a whole region. Each region's supply and demand are split by country, so the tonnes stay the same.
 
+The ban follows the country of **origin** (BACI exporter = Russia). Kazakh crude shipped through the CPC pipeline and loaded at Novorossiysk is of Kazakh origin. It belongs to the unit INL_KAZ and is never banned (OFAC FAQ 1020 for the US ban; SPEC §4d.7). Test: `test_sanctions_spare_kazakh_cpc_crude`.
+
 | Symbol | Meaning |
 |---|---|
 | $i$, $j$ | exporter unit, importer unit |
@@ -318,4 +320,4 @@ $\lvert t \rvert$ is linearised as $t = t^+ - t^-$ with $t^\pm \ge 0$. A banned 
 
 **Results** (`outputs/tables/switching_calibration*.csv`): 274 of 1,123 unit pairs get a nonzero term (239 baseline pairs, 35 new pairs); $\sum \lvert t \rvert$ = 2,640 USD/t; the tonne-weighted mean $\lvert t \rvert$ on baseline pairs is 2.55 USD/t; 20.2% of baseline tonnes have $\lvert t \rvert$ > 5 USD/t. With the terms, Model S reproduces the BACI pattern exactly (0 Mt moved).
 
-**Caveats.** (i) With $\delta = 0$ the pattern is optimal but not unique ($b$ and $e$ then cost the same), and the solver returns another optimum. (ii) The minimum-$\sum\lvert t\rvert$ solution itself need not be unique. (iii) The largest terms sit on tiny pairs (less than 100 t) with unusual values per tonne. (iv) The prices $\pi$ come from Model F, not from a joint fit.
+**Caveats** (kept and reported as they are, Checkpoint 5 answers). (i) **Degeneracy at $\delta = 0$:** the b-copy and the e-copy of a pair then cost the same, so the LP has multiple optimal solutions. The 2024 pattern is optimal but not unique, and the solver returns another optimum (1,411 Mt changes supplier at baseline in the δ × 0 run). (ii) The minimum-$\sum\lvert t\rvert$ solution itself need not be unique. (iii) **Tiny pairs:** the largest terms (−300 to −41 USD/t) sit on 10 pairs with less than 100 t each (together less than 0.001 Mt), which have unusual values per tonne. Weighted by tonnes the terms are small: mean $\lvert t\rvert$ 2.55 USD/t, 20.2% of baseline tonnes with $\lvert t\rvert$ > 5, at most 18.71 USD/t on the 185 pairs with at least 1 Mt. (iv) The prices $\pi$ come from Model F, not from a joint fit.
