@@ -597,3 +597,8 @@ App runs locally; screenshot saved to `outputs/figures/app.png`.
     - **Borderline results** are reported as they are, with the `borderline` flag.
   - Found by the coding agent at the Checkpoint 4d review (listed at Checkpoint 5):
     - **Druzhba pipeline crude goes by sea in the model:** Russian crude to Hungary, Slovakia and the Czech Republic (11.5 Mt in BACI 2024, before scaling) is not land trade under the rules of §3.1 (no shared border, Russia not in continental Europe), so the model ships it by sea, in Model F and Model S alike.
+
+### 8.1 Implementation choices not written above (listed at Checkpoint 5 for approval)
+1. **`run_all.py --quick`:** skips the SPEC §4.8 sensitivity analysis and the Central Asian sensitivity runs (about 15 minutes instead of 35). Without the flag everything runs.
+2. **Final figures and tables** (`src/paper_assets.py`, which only reads the tables of Phases 4–4d): `closure_decomposition.png`, `incidence_top.png`, `model_s_validation.png`, `central_asia.png`; `final_closures.csv` (Model F with Model S next to it) and `final_validation.csv`.
+3. **README** reorganised as question, main results, method (overview and detail), data, how to run, limitations; the general limitations of §8 come first.

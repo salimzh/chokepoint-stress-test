@@ -368,3 +368,17 @@ Units: an exporter unit is a region, or `<region>:RUS` for Russia's crude; an im
 | `switching_sensitivity_baseline.csv` | Model S run (central; δ × 0; δ × 2; supply +5%; terms re-fitted in each run) | `parameter`, `setting`, `delta_usd_per_t`, `supply_headroom`, then the columns of `switching_baseline_check.csv` (without `model`) and of `switching_calibration_summary.csv` |
 | `switching_sensitivity_validation.csv`, `switching_sensitivity_validation_fit.csv`, `switching_sensitivity_closures.csv` | run × … | as the files above (Model S columns only), plus `parameter`, `setting`, `delta_usd_per_t`, `supply_headroom` |
 
+
+## 8. Phase 6 outputs (made by `src/paper_assets.py`; nothing is solved, only tables of §5–§7 are read)
+
+| File | One row per | Columns |
+|---|---|---|
+| `outputs/tables/final_closures.csv` | closure or combined scenario (Malacca alone left out: the same as Malacca), largest Δ social first | `scenario`; Model F (main): `d_social_bn`, `rerouting_bn`, `net_lost_trade_bn`, `lost_trade_share` (substitutability index, 0–1), `classification`, `borderline`, `index_clipped`, `unserved_Mt` (all unserved tonnes in the scenario, including the 11.83 Mt unserved at baseline); Model S (robustness): `model_s_d_social_bn`, `model_s_lost_trade_share`, `model_s_classification`, `model_s_borderline` |
+| `outputs/tables/final_validation.csv` | validation window × compared (uncapped) passage | `validation`, `passage`, `observed_vs_2019_23_pct`, `observed_vs_jan_oct_2023_pct`, `model_f_pct`, `model_s_pct` (% change in annual tonnes, relative caps) |
+
+Figures (`outputs/figures/`):
+- `closure_decomposition.png`: Δ social cost of every closure, split into rerouting and net lost trade (Model F), with the class; a diamond marks Model S's Δ social cost.
+- `incidence_top.png`: the 12 countries with the highest cost as % of GDP, Hormuz closed and Bosporus closed (Model F).
+- `model_s_validation.png`: validations A and B at the uncapped passages: observed (two references), Model F and Model S.
+- `central_asia.png`: the cost to the five Central Asian countries (% of their GDP) in scenarios S2–S5-full, with today's gateways and with the 2027 policy capacities.
+- `app.png`: screenshot of the Streamlit app (Phase 5), preset "Hormuz + Bab-el-Mandeb 2026".

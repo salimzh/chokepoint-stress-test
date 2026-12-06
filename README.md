@@ -1,27 +1,43 @@
-# chokepoint-stress-test
-Open LP model and interactive stress test of global maritime chokepoints (IMF PortWatch + CEPII BACI)
+# Chokepoint Stress-Test
 
-See [SPEC.md](SPEC.md) for the full project specification.
+An open linear-programming model of global seaborne trade and an interactive stress test of its maritime chokepoints. It uses IMF PortWatch ship transits, CEPII BACI bilateral trade for 2024 and searoute sea routes.
 
-## Setup
+![Change in social cost when a chokepoint closes for a year](outputs/figures/closure_decomposition.png)
 
-```bash
-py -3.12 -m venv .venv
-.venv\Scripts\activate          # Windows  (macOS/Linux: source .venv/bin/activate)
-pip install -r requirements.txt
-```
+## The question
 
-[requirements.txt](requirements.txt) pins the exact package versions used (Python 3.12).
+Which maritime chokepoints can the world route around, and which can it not? For each chokepoint (Hormuz, Bab-el-Mandeb, Suez, Panama, Malacca, Gibraltar, the Bosporus), the project asks:
+- What does it cost the world per year if the chokepoint closes or loses part of its capacity?
+- Is that cost mostly **rerouting** (longer, dearer routes: the chokepoint is *substitutable*), or mostly **lost trade** (goods that can no longer be shipped: *non-substitutable*)?
+- Who pays, as a share of GDP? This includes the land-locked Central Asian countries, which reach the sea only through a few land gateways.
 
-## Phase 1 — data download
+## Main results
 
-Run from the project folder. Raw downloads are cached in `data/raw/` and are never downloaded twice.
+(Main model, 2024 trade; all numbers in [outputs/results_summary.md](outputs/results_summary.md).)
 
-```bash
-python src/download_portwatch.py   # IMF PortWatch chokepoints, ports, 2024 port volumes -> data/processed/
-python src/download_baci.py        # CEPII BACI trade (HS22, release V202601, year 2024) -> data/raw/baci/
-python src/download_gdp.py         # World Bank GDP (+ Taiwan from IMF WEO) -> data/processed/gdp.csv
-```
+1. **Hormuz and the Bosporus are non-substitutable.** Closing Hormuz for a year raises the social cost by 579.9 bn USD, 100% of it lost trade: 1,324 Mt of trade cannot be shipped: Hormuz carries 1,468 Mt at baseline, and the bypass pipelines (East-West, Abu Dhabi, Goreh–Jask) have room for only 249 Mt. Closing the Bosporus costs 167.8 bn USD, 98% of it lost trade.
+2. **Gibraltar, Bab-el-Mandeb, Suez, Panama and Malacca are substitutable.** Their closures cost 57.1, 37.7, 33.7, 11.5 and 7.0 bn USD, almost all of it rerouting (Gibraltar: 17% lost trade). No closure is borderline. The classes stay the same in 33 of 35 sensitivity runs.
+3. **Out-of-sample validation.** The model reproduces the direction of the 2024 Red Sea rerouting (Suez down, the Cape of Good Hope up; 3 of 3 signs right, mean absolute error 23 percentage points). It underestimates the rise at the Cape and misses the rise in the Southeast Asian straits in 2026 (2 of 3 signs right).
+4. **Who pays.** A Hormuz closure costs the United Arab Emirates, Bahrain, Iraq, Kuwait and Qatar 16–19% of GDP. A Bosporus closure costs Ukraine 12.6% and Central Asia 1.17% of GDP (Kazakhstan 1.94%). Kazakhstan's BTC pipeline capacity is then worth 320 USD per tonne, the value of BTC as insurance.
+5. **Robustness: supplier switching.** In a model where crude-oil importers may switch suppliers (Model S, with the ban on Russian crude imports and calibrated to reproduce the 2024 pattern), the closure costs are 0–18% lower and no chokepoint changes class.
+
+## Method (overview)
+
+- **Trade:** BACI 2024 bilateral trade, aggregated to 28 coastal regions and 6 Central Asian inland nodes and split into three classes (liquid bulk, dry bulk, general cargo). Demand is fixed: each region pair must ship its 2024 tonnes, or the tonnes count as lost trade.
+- **Routes:** for each region pair, a few candidate sea routes (searoute), routes through bypass pipelines around Hormuz and Suez (crude oil only), and land gateways for Central Asia (rail and pipelines to the Black Sea, the Baltic, the Caspian and the Middle Corridor, China and Iran).
+- **Costs per tonne:** shipping by class × distance, canal tolls, the holding cost of the cargo's value while it travels, Panama friction, pipeline tariffs and land costs. Lost trade costs the cheapest delivery cost plus half the cargo's value.
+- **Capacities:** the 99th percentile of each chokepoint's daily PortWatch tonnes (2019 to October 2023) × 365; sourced capacities for the pipelines and gateways.
+- **The LP** chooses the tonnes on every route at the lowest total cost. Its dual prices are the **shadow prices**: what one more tonne of capacity would save.
+- **Calibration (in-sample):** one scale factor s, so that modeled tonnes through Malacca, Suez and Panama match PortWatch; one Panama friction f, so that the Panama flow matches. **Validation (out-of-sample):** the 2024 Red Sea crisis and the 2026 Hormuz and Bab-el-Mandeb disruptions.
+- **Scenarios:** every closure, combined closures, value curves (capacity 100% → 0%), country incidence, Central Asian scenarios, and a sensitivity analysis.
+
+The full formulation, with duality and value curves, is in [docs/model.md](docs/model.md). An interactive app lets you close chokepoints yourself ([below](#the-app)).
+
+## Method in detail
+
+### Data download (Phase 1)
+
+Raw downloads are cached in `data/raw/` and are never downloaded twice.
 
 **PortWatch data as of 2026-11-29.** The project uses one frozen PortWatch snapshot (downloaded 2026-12-05, last day 2026-11-29; `portwatch.data_as_of` in [config.yaml](config.yaml)). It is not re-downloaded.
 
@@ -29,25 +45,11 @@ GDP is each country's latest available World Bank value; its year is in `gdp_yea
 
 Field names and units: [docs/data_dictionary.md](docs/data_dictionary.md).
 
-## Phase 2 — regions and candidate routes
-
-```bash
-python src/regions.py               # country -> region mapping -> data/processed/country_to_region.csv
-python src/routes.py --checks-only  # route sanity checks only (SPEC §2.1)
-python src/routes.py                # checks, all candidate routes -> data/processed/routes.csv, map -> outputs/figures/route_check.png
-```
+### Regions and routes (Phase 2)
 
 Regions and country assignments: [regions.yaml](regions.yaml). Countries with several coasts (`country_splits` in [config.yaml](config.yaml)) are split over regions in proportion to their 2024 port tonnes from IMF PortWatch: export tonnes for their exports, import tonnes for their imports. Each port goes to the region closest by sea ([data/processed/split_ports.csv](data/processed/split_ports.csv)).
 
-## Phase 3 — demand and the LP model
-
-```bash
-python src/download_gravity.py   # CEPII Gravity land borders -> data/processed/contig_pairs.csv
-python src/demand.py             # BACI -> region-pair demand -> data/processed/demand.csv
-python src/pipelines.py          # bypass pipeline routes -> data/processed/pipeline_routes.csv (for inspection)
-python src/model.py              # baseline LP: costs, capacities, scale factor, duals, fit
-python -m pytest tests -v        # LP tests (SPEC §3.5 to §3.8)
-```
+### Demand, costs and the LP (Phase 3)
 
 Demand is split into three commodity classes by HS code (SPEC §3.6): liquid bulk (HS 27: crude oil, petroleum products, LNG), dry bulk (ores, minerals, coal, grain, oilseeds, fertilizers and a few other bulk products) and general cargo (everything else). Each class has its own shipping cost per tonne-mile, its own value per tonne, and a share of tonnes that fits the Neopanamax locks: only that share of each pair's trade may use the Panama Canal. Results are reported by class, and split into energy and non-energy: energy is all of HS 27 except electricity, coal and petroleum coke included, whatever their class.
 
@@ -72,12 +74,7 @@ No other chokepoint is calibrated. The 2024 Red Sea / Panama drought and the 202
 
 The modeled toll revenue is compared with the canals' official revenue as a **sanity check only**: Suez 8.60 bn USD modeled vs 8.00 bn official (ratio 1.08), Panama 3.72 vs 3.35 bn (1.11). The canal authorities' cargo tonnage and PortWatch disagree: Suez 1,177 Mt (2022) vs PortWatch 1,001 Mt; Panama 290 Mt (FY2023) vs 322 Mt.
 
-## Phase 4 — validation and scenarios
-
-```bash
-python src/scenarios.py      # validations A and B, closures, value curves, combined scenarios, incidence
-python src/sensitivity.py    # SPEC §4.8: closure ranking under changed parameters (about 20 minutes)
-```
+### Validation and scenarios (Phase 4)
 
 Every scenario starts from the calibrated baseline and changes only chokepoint capacities.
 
@@ -93,12 +90,7 @@ Every scenario starts from the calibrated baseline and changes only chokepoint c
 
 Tables are in [outputs/tables/](outputs/tables/) (described in [docs/data_dictionary.md](docs/data_dictionary.md) §5). The sensitivity analysis also varies each class's freight rate over its sourced range and at ×0.5 / ×1.5 of its central value, the lost-trade factor (0.25, 0.75, 1.0; base 0.5), the pipeline tariff (×0.5, ×1.5), the pipeline capacity (×0.5) and a run without pipelines. Figures: [validation_redsea.png](outputs/figures/validation_redsea.png), [validation_2026.png](outputs/figures/validation_2026.png), [value_curves.png](outputs/figures/value_curves.png). Key numbers: [outputs/results_summary.md](outputs/results_summary.md).
 
-## Phase 4c — Central Asian gateways
-
-```bash
-python src/gateways.py        # land legs and gateway routes -> data/processed/gateway_*.csv (for inspection)
-python src/central_asia.py    # scenarios, validation, sensitivity (add --quick to skip the sensitivity)
-```
+### Central Asian gateways (Phase 4c)
 
 Specification: [docs/central_asia_gateways.md](docs/central_asia_gateways.md). Kazakhstan, Uzbekistan, Kyrgyzstan, Tajikistan, Turkmenistan and Armenia are **inland nodes** (INL_KAZ, …). Their overseas trade reaches the sea through land gateways:
 
@@ -127,12 +119,7 @@ Key results ([outputs/results_summary.md](outputs/results_summary.md)):
 - **Baseline unserved trade (a result):** Central Asian dry-bulk exports are gateway-capacity constrained at baseline. 11.83 Mt cannot be served, all of it Central Asian trade (11.18 of 23.33 Mt Kazakh dry bulk), because every gateway it could use is full. This is consistent with the 2026 reports of Russian rail bottlenecks. With the penalty floor no other trade is unserved at baseline. The result depends on the headroom assumption: with s = 1 for the inland nodes 2.39 Mt; with headroom ×2 0.02 Mt.
 - **Atyrau–Samara carries nothing with s = 1:** BACI 2024 Kazakh crude (65.1 Mt) is below the 2025 level (75.3 Mt through the three pipelines) and below CPC's capacity (72.5 Mt), so CPC alone is enough.
 
-## Phase 4d — supplier switching for crude oil
-
-```bash
-python -I src/download_pinksheet.py   # World Bank Pink Sheet -> Brent-Dubai spread 2024 (cached in data/raw/worldbank/)
-python src/switching.py               # Model S vs Model F: baseline check, validations, closures, sensitivity
-```
+### Supplier switching for crude oil: Model S, a robustness check (Phase 4d)
 
 Until Phase 4c every exporter–importer pair ships its own baseline tonnes ("Model F", fixed demand). In **Model S** an importer of crude oil (HS 2709 only) may buy from any exporter, on the existing routes. Each exporter can sell at most its baseline exports. Tonnes up to the baseline bilateral volume pay nothing extra; new or larger relationships pay a **switching premium δ = 9.47 USD/t**, the 2024 average gap between the Brent and Dubai prices (World Bank Pink Sheet). It stands for the cost of running a refinery on another crude grade. δ is taken from the source, not tuned to the 2026 observations.
 
@@ -140,14 +127,76 @@ After the Checkpoint 4d review Model S has two more parts:
 - **Sanctions:** the EU, the UK, the US and Canada ban imports of Russian seaborne crude (EU: Council Regulation (EU) 2022/879, from 5 December 2022; UK: SI 2022/1122, from 5 December 2022; US: Executive Order 14066, 8 March 2022; Canada: SOR/2022-52, 10 March 2022). In the model they cannot start or expand buying Russian crude. The pipeline crude that BACI still records (Hungary, Slovakia, Czech Republic) stays.
 - **Calibrated pair terms:** without them Model S does not reproduce the 2024 trade pattern. The terms are the smallest cost adjustments per exporter–importer pair that make the BACI 2024 crude pattern the optimal solution at baseline (inverse optimization).
 
-**Model F stays the main model; Model S is a robustness check.** Formulas: [docs/model.md](docs/model.md) §3. Tables: `outputs/tables/switching_*.csv` ([docs/data_dictionary.md](docs/data_dictionary.md) §7).
+**Model F stays the main model; Model S is a robustness check.** Formulas: [docs/model.md](docs/model.md) §11. Tables: `outputs/tables/switching_*.csv` ([docs/data_dictionary.md](docs/data_dictionary.md) §7).
 
 Key results ([outputs/results_summary.md](outputs/results_summary.md)):
 - **Baseline check:** with sanctions but without the terms ("S0"), 414.6 Mt (18.8%) of crude changes supplier at baseline. With the terms, Model S reproduces the BACI pattern exactly. 274 of 1,123 exporter–importer pairs get a nonzero term; the tonne-weighted mean size is 2.55 USD/t.
 - **Validation B (2026):** the Cape rises by +31.6% / +37.3% in Model S against +23.5% / +30.7% in Model F (observed +102.4% / +82.4%). The Southeast Asian straits still have the wrong sign (−11.6% / −14.7%; observed +20.4% / +19.1%). Mean absolute error 37.1 / 33.9 pp against 40.7 / 36.7 pp. In validation A the fit is a little worse (24.5 against 23.1 pp).
 - **Closures:** the social cost is a little lower in Model S for every closure (Hormuz 571.47 vs 579.93 bn USD; Gibraltar 46.64 vs 57.07 bn USD). No chokepoint changes class.
 
-## Phase 5 — the app
+## Data
+
+- Chokepoint transits (data as of 2026-11-29) and port volumes: Sources: UN Global Platform; IMF PortWatch (portwatch.imf.org).
+- Bilateral trade: CEPII BACI, Gaulier, G. and Zignago, S. (2010), "BACI: International Trade Database at the Product-Level. The 1994-2007 Version", CEPII Working Paper 2010-23. https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37
+- Land borders: CEPII Gravity database (release V202211, variable `contig`), Conte, M., Cotterlaz, P. and Mayer, T. (2022), "The CEPII Gravity database", CEPII Working Paper 2022-05. https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=8
+- Sea routes: searoute (Python package, version 1.6.2), https://github.com/genthalili/searoute-py
+- Canal tolls and cargo: Suez Canal Authority, 2022 transit revenue (as reported by Hellenic Shipping News, Jan 2023) and Navigation Report 2022 (cargo tonnes); Panama Canal Authority, FY2023 traffic statistics, https://pancanal.com/wp-content/uploads/2023/11/01-Panama-Canal-Traffic.pdf. Neopanamax lock limits: Panama Canal Authority, https://pancanal.com/en/?p=11957
+- Freight rates (2023 snapshots, see `config.yaml`): Argus Media (Capesize C5/C3, VLCC Ras Tanura–Ningbo), S&P Global Commodity Insights (VLCC TD3C, five-year average 11.74 USD/t), Drewry World Container Index (composite, central value; route Shanghai–Rotterdam, lower bound). Container payload per TEU: Eurostat tables mar_mg_am_cwhc and mar_mg_am_cvh. Details and links: [docs/parameters.md](docs/parameters.md).
+- Bypass pipelines: U.S. Energy Information Administration, "World Oil Transit Chokepoints" (last updated 3 March 2026), https://www.eia.gov/international/analysis/special-topics/World_Oil_Transit_Chokepoints. Barrels per tonne: OPEC Secretariat, "Conversion Factors (volume to mass and vice versa)", Joint APEC-JODI Workshop, Tokyo, June 2019, https://www.jodidata.org/_resources/files/events/joint-apec-jodi-training-workshop-on-oil-and-gas-statistics/04.-conversion-factors-volume-to-mass-and-vice-versa.pdf
+- Brent and Dubai crude prices, monthly 2024 (Phase 4d switching premium): World Bank Commodity Price Data (The Pink Sheet), monthly prices, updated 2 December 2026, https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx (linked from https://www.worldbank.org/en/research/commodity-markets)
+- KZT/USD exchange rate (2025 average, 521.59 tenge per US dollar, for Phase 4c): National Bank of Kazakhstan, official exchange rates, annual averages 2025 (published 5 January 2026), https://nationalbank.kz/file/download/115791
+- Central Asian gateways (Phase 4c): the sources listed in [docs/central_asia_gateways.md](docs/central_asia_gateways.md) §3. These are TITR wagon tariffs 2026 (https://middlecorridor.com/images/tariffs/2026/6-en-fix.pdf), the KTZ HKEX filing (2025 freight revenue), KazTransOil tariffs and volumes, Interfax, Times of Central Asia, Astana Times, Daryo, S&P Global, Caliber, OilPrice, DKNews, Qazinform, Eurasianet, Georgia Today and index1520. Coordinates: Wikipedia (Atyrau, Karaganda, Erzurum, Xi'an) and the World Bank country API (capital cities); gateway ports from the IMF PortWatch ports database.
+- GDP: World Bank, World Development Indicators, NY.GDP.MKTP.CD (GDP, current US$). https://data.worldbank.org/indicator/NY.GDP.MKTP.CD
+- GDP of Taiwan: International Monetary Fund, World Economic Outlook, October 2026, NGDPD (GDP, current prices, billions of US$). https://www.imf.org/external/datamapper/NGDPD
+
+## How to run
+
+### Setup
+
+```bash
+py -3.12 -m venv .venv
+.venv\Scripts\activate          # Windows  (macOS/Linux: source .venv/bin/activate)
+pip install -r requirements.txt
+```
+
+[requirements.txt](requirements.txt) pins the exact package versions used (Python 3.12).
+
+### Everything at once
+
+```bash
+python run_all.py           # every step below, in order, from data/raw/ (about 35 minutes on a laptop)
+python run_all.py --quick   # the same without the two long sensitivity analyses (about 15 minutes)
+```
+
+[run_all.py](run_all.py) runs each script in its own process and stops at the first error. The download scripts read their cache in `data/raw/`: with a complete `data/raw/`, nothing is downloaded and the results are reproduced exactly. `data/raw/` is not in git (it is large); on a fresh copy the download scripts fetch the data, which needs internet. The PortWatch snapshot is frozen at 2026-11-29 (`portwatch.data_as_of` in [config.yaml](config.yaml)); a new download would give newer data.
+
+### One step at a time
+
+Run from the project folder, in this order:
+
+| Step | Command | What it writes |
+|---|---|---|
+| 1 | `python src/download_portwatch.py` | IMF PortWatch chokepoints, ports and 2024 port volumes → `data/processed/` |
+| 2 | `python src/download_baci.py` | CEPII BACI (HS22, V202601, year 2024) → `data/raw/baci/` |
+| 3 | `python src/download_gdp.py` | GDP (World Bank; IMF for Taiwan) → `data/processed/gdp.csv` |
+| 4 | `python src/regions.py` | country → region mapping → `data/processed/country_to_region.csv` |
+| 5 | `python src/routes.py` | route checks, candidate routes → `data/processed/routes.csv`, map `outputs/figures/route_check.png` (`--checks-only`: checks only) |
+| 6 | `python src/download_gravity.py` | CEPII Gravity land borders → `data/processed/contig_pairs.csv` |
+| 7 | `python src/demand.py` | region-pair demand → `data/processed/demand.csv` |
+| 8 | `python src/pipelines.py` | bypass pipeline routes (for inspection) |
+| 9 | `python src/gateways.py` | Central Asian land legs and gateway routes (for inspection) |
+| 10 | `python src/model.py` | baseline LP, calibration (s, f), fit → `outputs/tables/baseline_*.csv`, `calibration.csv` |
+| 11 | `python src/scenarios.py` | validations, closures, value curves, combined scenarios, incidence |
+| 12 | `python src/sensitivity.py` | sensitivity analysis of SPEC §4.8 (long) |
+| 13 | `python src/central_asia.py` | Central Asian scenarios, gateway validation and sensitivity (`--quick`: without the sensitivity) |
+| 14 | `python -I src/download_pinksheet.py` | World Bank Pink Sheet → Brent–Dubai spread 2024 (`-I`: a downloaded spreadsheet is read in isolated mode) |
+| 15 | `python src/switching.py` | Model S: baseline check, calibration, validations, closures, sensitivity |
+| 16 | `python src/paper_assets.py` | final figures and tables (`final_*.csv`, `closure_decomposition.png`, `incidence_top.png`, `model_s_validation.png`, `central_asia.png`) |
+| 17 | `python -m pytest tests -v` | the LP tests (SPEC §3.5–§3.8, Phase 4d) |
+
+Every file and column is described in [docs/data_dictionary.md](docs/data_dictionary.md).
+
+### The app
 
 ```bash
 streamlit run app/streamlit_app.py      # then open http://localhost:8501
@@ -162,7 +211,7 @@ The app solves the main model (Model F) for your scenario and compares it with t
 - It reads only files in the repository: `config.yaml`, `regions.yaml`, `data/processed/*.csv` and `outputs/tables/calibration.csv` (s and f). Nothing is downloaded.
 - A link can choose the preset, e.g. `http://localhost:8501/?preset=Hormuz+2026`.
 
-### Deploy on Streamlit Community Cloud
+#### Deploy on Streamlit Community Cloud
 
 1. Push the repository to GitHub, with `data/processed/`, `outputs/tables/calibration.csv`, `config.yaml`, `regions.yaml`, `requirements.txt` and `.streamlit/config.toml` (all are tracked; `data/raw/` is not needed).
 2. Sign in at [share.streamlit.io](https://share.streamlit.io) with your GitHub account and click **Create app** → **Deploy a public app from GitHub**.
@@ -172,7 +221,17 @@ The app solves the main model (Model F) for your scenario and compares it with t
 
 ## Limitations
 
-The full list is in [SPEC.md §8](SPEC.md). Recorded so far:
+The full list, with the decision behind each item, is in [SPEC.md §8](SPEC.md). The general limitations of the approach:
+
+- **Aggregation to regions:** trade starts and ends at one representative port per region (and one or two origin points per Central Asian country), not at the real ports.
+- **Fixed demand:** each region pair ships its 2024 tonnes in every scenario. There is no price response and no change in what is traded; trade that cannot be shipped is lost. Only the robustness check Model S lets crude-oil importers switch suppliers.
+- **Linear costs:** the cost per tonne does not rise as a route gets busier (no freight-rate spikes, no economies of scale).
+- **No port congestion or queueing:** capacities are hard limits per year. There are no waiting times, except the Panama friction.
+- **Route avoidance is modeled as capacity caps:** a disruption (an attack, a drought, a blockade) is a lower capacity of the chokepoint, not a higher cost or risk premium.
+- **AIS data uncertainty:** PortWatch tonnes are estimated from AIS ship positions and ship characteristics. Both the capacities and the observed changes in the validations carry that uncertainty.
+- **BACI tonnage imputation:** BACI estimates missing quantities, and a few reported tonnages are impossible (fixed by the cleaning rule in "Demand, costs and the LP" above). The scale factor s absorbs the gap between BACI tonnes of goods and PortWatch tonnes of cargo.
+
+Recorded during the project:
 
 - **Panama and ship size:** the largest ships (Capesize bulk carriers, VLCC tankers, ultra-large container vessels) cannot use the Panama Canal. Since the commodity classes, only a fixed share of each class may use Panama, but these shares are assumptions.
 - **Europe ↔ US West Coast:** the US coast weights are the same for every trading partner, so part of Europe–US trade starts or ends on the US West Coast and crosses Panama (80 Mt per year at the Checkpoint 3 baseline). In reality most of it uses Atlantic and Gulf ports. Sensitivity run (SPEC §4.8): moving this trade to US_E / US_G (89.6 Mt before scaling) lowers the Panama closure value from 8.48 to 7.14 bn USD with the friction re-fitted, or to 6.90 bn USD with the friction kept at 2.88 USD/t.
@@ -189,19 +248,14 @@ The full list is in [SPEC.md §8](SPEC.md). Recorded so far:
 - **Bosporus fit:** demand is BACI 2024, but the observed Bosporus reference is the 2019–23 mean, which includes years when Ukraine's sea exports were disrupted. The fit table therefore also shows the observed 2024 tonnes. Before Phase 4c the model sent 529.7 Mt through the Bosporus (1.21 × the 2019–23 mean); with the Central Asian gateways, the penalty floor and the land holding cost it sends 456.8 Mt (1.05 × the 2019–23 mean, 1.05 × 2024).
 - **Scale factor and Central Asia:** the scale factor s (fitted on Malacca, Suez and Panama) also scales Central Asian trade, which hardly uses these straits. Sensitivity: s = 1 for the inland nodes.
 - **Central Asian gateways (Phase 4c):** gateway capacities other than CPC and BTC are observed flows plus headroom, not engineering capacities. Russian, Chinese and Iranian rail costs use the Middle Corridor (TITR) rates per tonne-km, which exclude rolling stock and port charges. Each country trades from one or two representative points. Demand is fixed, so Kazakhstan cannot sell its oil to China instead of Europe. The 2026 restrictions come from news reports. Sea legs start at the region's main port (e.g. Constanța), not at the gateway port (e.g. Poti). Observed Middle Corridor and Lianyungang volumes include transit cargo of other countries, which the model does not carry.
+- **Druzhba pipeline crude goes by sea:** Russian crude to Hungary, Slovakia and the Czech Republic (11.5 Mt in BACI 2024) is not dropped as land trade (no shared border with Russia), so the model ships it by sea.
 - **Bypass pipelines:** EIA capacities are total, not spare. The model keeps them open at baseline and reports use and spare capacity. Only crude oil (HS 2709) may use them, but any crude of the pipeline's entry region can, while in reality only some exporters' crude reaches them. The tariff is an assumption.
 
-## Data sources
+## Documentation
 
-- Chokepoint transits (data as of 2026-11-29) and port volumes: Sources: UN Global Platform; IMF PortWatch (portwatch.imf.org).
-- Bilateral trade: CEPII BACI, Gaulier, G. and Zignago, S. (2010), "BACI: International Trade Database at the Product-Level. The 1994-2007 Version", CEPII Working Paper 2010-23. https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37
-- Land borders: CEPII Gravity database (release V202211, variable `contig`), Conte, M., Cotterlaz, P. and Mayer, T. (2022), "The CEPII Gravity database", CEPII Working Paper 2022-05. https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=8
-- Sea routes: searoute (Python package, version 1.6.2), https://github.com/genthalili/searoute-py
-- Canal tolls and cargo: Suez Canal Authority, 2022 transit revenue (as reported by Hellenic Shipping News, Jan 2023) and Navigation Report 2022 (cargo tonnes); Panama Canal Authority, FY2023 traffic statistics, https://pancanal.com/wp-content/uploads/2023/11/01-Panama-Canal-Traffic.pdf. Neopanamax lock limits: Panama Canal Authority, https://pancanal.com/en/?p=11957
-- Freight rates (2023 snapshots, see `config.yaml`): Argus Media (Capesize C5/C3, VLCC Ras Tanura–Ningbo), S&P Global Commodity Insights (VLCC TD3C, five-year average 11.74 USD/t), Drewry World Container Index (composite, central value; route Shanghai–Rotterdam, lower bound). Container payload per TEU: Eurostat tables mar_mg_am_cwhc and mar_mg_am_cvh. Details and links: [docs/parameters.md](docs/parameters.md).
-- Bypass pipelines: U.S. Energy Information Administration, "World Oil Transit Chokepoints" (last updated 3 March 2026), https://www.eia.gov/international/analysis/special-topics/World_Oil_Transit_Chokepoints. Barrels per tonne: OPEC Secretariat, "Conversion Factors (volume to mass and vice versa)", Joint APEC-JODI Workshop, Tokyo, June 2019, https://www.jodidata.org/_resources/files/events/joint-apec-jodi-training-workshop-on-oil-and-gas-statistics/04.-conversion-factors-volume-to-mass-and-vice-versa.pdf
-- Brent and Dubai crude prices, monthly 2024 (Phase 4d switching premium): World Bank Commodity Price Data (The Pink Sheet), monthly prices, updated 2 December 2026, https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx (linked from https://www.worldbank.org/en/research/commodity-markets)
-- KZT/USD exchange rate (2025 average, 521.59 tenge per US dollar, for Phase 4c): National Bank of Kazakhstan, official exchange rates, annual averages 2025 (published 5 January 2026), https://nationalbank.kz/file/download/115791
-- Central Asian gateways (Phase 4c): the sources listed in [docs/central_asia_gateways.md](docs/central_asia_gateways.md) §3. These are TITR wagon tariffs 2026 (https://middlecorridor.com/images/tariffs/2026/6-en-fix.pdf), the KTZ HKEX filing (2025 freight revenue), KazTransOil tariffs and volumes, Interfax, Times of Central Asia, Astana Times, Daryo, S&P Global, Caliber, OilPrice, DKNews, Qazinform, Eurasianet, Georgia Today and index1520. Coordinates: Wikipedia (Atyrau, Karaganda, Erzurum, Xi'an) and the World Bank country API (capital cities); gateway ports from the IMF PortWatch ports database.
-- GDP: World Bank, World Development Indicators, NY.GDP.MKTP.CD (GDP, current US$). https://data.worldbank.org/indicator/NY.GDP.MKTP.CD
-- GDP of Taiwan: International Monetary Fund, World Economic Outlook, October 2026, NGDPD (GDP, current prices, billions of US$). https://www.imf.org/external/datamapper/NGDPD
+- [SPEC.md](SPEC.md): the specification, phase by phase, with every human decision.
+- [docs/model.md](docs/model.md): the full mathematical formulation, duality and value curves.
+- [docs/parameters.md](docs/parameters.md): every parameter with its exact source figure, date and how it was read.
+- [docs/data_dictionary.md](docs/data_dictionary.md): every file and column.
+- [docs/central_asia_gateways.md](docs/central_asia_gateways.md): the specification of the Central Asian gateways.
+- [outputs/results_summary.md](outputs/results_summary.md): all key numbers.

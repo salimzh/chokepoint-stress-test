@@ -2,6 +2,8 @@
 
 All money is in USD per year (2024 trade, BACI HS22 V202601). Tonnes are per year. Observed tonnes come from IMF PortWatch (data as of 2026-11-29). "2019–23" means the pre-crisis mean, 2019-01-01 to 2023-10-31; "Jan–Oct 2023" means 2023-01-01 to 2023-10-31. Tables are in `outputs/tables/` (columns: `docs/data_dictionary.md` §5–§7).
 
+**Final figures and tables (Phase 6, `src/paper_assets.py`):** [closure_decomposition.png](figures/closure_decomposition.png), [incidence_top.png](figures/incidence_top.png), [model_s_validation.png](figures/model_s_validation.png), [central_asia.png](figures/central_asia.png); `tables/final_closures.csv` and `tables/final_validation.csv`. Everything is reproduced by `python run_all.py`.
+
 Decided at the Checkpoint 4d review (2026-12-06):
 - **Model F (fixed demand) is the main model.** Model S (supplier switching for crude oil) is a robustness check. Since the review it includes the ban on imports of Russian seaborne crude (EU, UK, US, Canada) and calibrated pair terms, so that its baseline reproduces the BACI 2024 crude pattern (Phase 4d section at the end).
 - **Baseline unserved trade is a result:** Central Asian dry-bulk exports are gateway-capacity constrained at baseline. The result depends on the headroom assumption (see "Baseline unserved trade" below).
